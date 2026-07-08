@@ -1,0 +1,1120 @@
+/* =========================================================
+   AttendIQ — Main Application JavaScript
+   Premium Digital Attendance Management System
+   ========================================================= */
+
+'use strict';
+
+// =========================================================
+// CONFIG & STATE
+// =========================================================
+const Config = {
+  apiBase: localStorage.getItem('apiBase') || 'https://digital-attendance-system-597m.onrender.com',
+};
+
+const State = {
+  token:   localStorage.getItem('token') || null,
+  user:    JSON.parse(localStorage.getItem('user') || 'null'),
+  students:[],
+  courses: [],
+  attendance: [],
+  editingStudentId: null,
+  editingAttendanceId: null,
+  editingCourseId: null,
+  donutChart: null,
+  barChart:   null,
+  pieChart:   null,
+};
+
+// =========================================================
+// API HELPER
+// =========================================================
+async function api(method, path, body = null) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (State.token) headers['Authorization'] = 'Bearer ' + State.token;
+
+  const opts = { method, headers };
+  if (body) opts.body = JSON.stringify(body);
+
+  const res = await fetch(Config.apiBase + path, opts);
+
+  if (res.status === 401) {
+    logout();
+    throw new Error('Session expired — please log in again');
+  }
+
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : null;
+
+  if (!res.ok) {
+    const msg = data?.message || data?.error || `HTTP ${res.status}`;
+    throw new Error(msg);
+  }
+
+  return data;
+}
+
+// =========================================================
+// TOAST
+// =========================================================
+function toast(message, type = 'info') {
+  const icons = {
+    success: 'check-circle',
+    error:   'alert-circle',
+    info:    'info',
+  };
+  const container = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<i data-lucide="${icons[type]}"></i><span>${escHtml(message)}</span>`;
+  container.appendChild(el);
+  lucide.createIcons({ nodes: [el] });
+
+  setTimeout(() => {
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 250);
+  }, 3500);
+}
+
+// =========================================================
+// UTILS
+// =========================================================
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function fmtDate(d) {
+  if (!d) return '—';
+  return new Date(d).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function fmtDateLocal(dateStr) {
+  if (!dateStr) return '—';
+  return dateStr; // already YYYY-MM-DD
+}
+
+function statusBadge(status) {
+  const classes = { PRESENT:'present', ABSENT:'absent', LATE:'late', EXCUSED:'excused' };
+  return `<span class="badge badge-${(classes[status] || 'outline')}">${escHtml(status || '—')}</span>`;
+}
+
+function pctBar(pct) {
+  const cls = pct >= 75 ? 'high' : pct >= 50 ? 'mid' : 'low';
+  return `<div class="pct-bar-wrap">
+    <div class="pct-bar"><div class="pct-bar-fill ${cls}" style="width:${Math.min(100,pct)}%"></div></div>
+    <span>${pct.toFixed(1)}%</span>
+  </div>`;
+}
+
+function showLoading(tbodyId, cols) {
+  const tbody = document.getElementById(tbodyId);
+  if (!tbody) return;
+  tbody.innerHTML = `<tr><td colspan="${cols}" class="table-empty">
+    <div class="skeleton-list" style="max-width:300px;margin:auto">
+      <div class="skeleton-item"></div>
+      <div class="skeleton-item"></div>
+      <div class="skeleton-item"></div>
+    </div>
+  </td></tr>`;
+}
+
+// =========================================================
+// AUTH
+// =========================================================
+let authMode = 'login';
+
+function initAuth() {
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      authMode = btn.dataset.authMode;
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-selected', b === btn);
+      });
+      document.getElementById('nameFieldGroup').style.display = authMode === 'register' ? '' : 'none';
+      document.getElementById('roleFieldGroup').style.display = authMode === 'register' ? '' : 'none';
+      document.getElementById('authSubmitText').textContent = authMode === 'register' ? 'Create Account' : 'Sign In';
+      document.getElementById('loginFormTitle').textContent = authMode === 'register' ? 'Create account' : 'Welcome back';
+      document.getElementById('loginFormSub').textContent  = authMode === 'register' ? 'Join your institution' : 'Sign in to your workspace';
+      document.getElementById('authError').style.display = 'none';
+    });
+  });
+
+  document.getElementById('togglePassword').addEventListener('click', () => {
+    const input = document.getElementById('authPassword');
+    const icon  = document.getElementById('eyeIcon');
+    const isText = input.type === 'text';
+    input.type = isText ? 'password' : 'text';
+    icon.setAttribute('data-lucide', isText ? 'eye' : 'eye-off');
+    lucide.createIcons({ nodes: [icon] });
+  });
+
+  document.getElementById('authForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const submitBtn = document.getElementById('authSubmit');
+    const spinner   = document.getElementById('authSpinner');
+    const errEl     = document.getElementById('authError');
+    errEl.style.display = 'none';
+
+    submitBtn.disabled = true;
+    spinner.classList.remove('hidden');
+
+    const payload = {
+      email:    document.getElementById('authEmail').value.trim(),
+      password: document.getElementById('authPassword').value,
+    };
+
+    if (authMode === 'register') {
+      payload.name = document.getElementById('authName').value.trim();
+      payload.role = document.getElementById('authRole').value;
+    }
+
+    try {
+      const data = await api('POST', `/api/auth/${authMode}`, payload);
+      State.token = data.token;
+      State.user  = { id: data.id, name: data.name, email: data.email, role: data.role };
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('user', JSON.stringify(State.user));
+      enterApp();
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.style.display = 'block';
+    } finally {
+      submitBtn.disabled = false;
+      spinner.classList.add('hidden');
+    }
+  });
+}
+
+function enterApp() {
+  document.getElementById('loginPage').classList.add('hidden');
+  document.getElementById('appShell').classList.remove('hidden');
+
+  // Set user info in sidebar
+  const name = State.user?.name || 'User';
+  const role = State.user?.role || 'USER';
+  document.getElementById('sidebarUserName').textContent = name;
+  document.getElementById('sidebarUserRole').textContent = role.charAt(0) + role.slice(1).toLowerCase();
+  document.getElementById('userAvatar').textContent = name.charAt(0).toUpperCase();
+  document.getElementById('accountEmail').textContent = State.user?.email || '—';
+  document.getElementById('accountRole').textContent  = role;
+
+  // Hide admin-only nav if not admin
+  if (role !== 'ADMIN') {
+    document.querySelectorAll('[data-view="settings"]').forEach(el => {
+      el.parentElement && (el.style.opacity = '0.5');
+    });
+  }
+
+  loadDashboard();
+  lucide.createIcons();
+}
+
+function logout() {
+  State.token = null;
+  State.user  = null;
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+  document.getElementById('appShell').classList.add('hidden');
+  document.getElementById('loginPage').classList.remove('hidden');
+  lucide.createIcons();
+}
+
+// =========================================================
+// NAVIGATION
+// =========================================================
+const viewTitles = {
+  dashboard:  ['Dashboard', 'Overview'],
+  students:   ['Students', 'Manage Profiles'],
+  attendance: ['Attendance', 'Records & Marking'],
+  courses:    ['Courses', 'Course Catalogue'],
+  analytics:  ['Analytics', 'Performance Insights'],
+  settings:   ['Settings', 'Workspace'],
+};
+
+function navigateTo(view) {
+  document.querySelectorAll('.nav-item').forEach(item => {
+    item.classList.toggle('active', item.dataset.view === view);
+  });
+
+  document.querySelectorAll('.view').forEach(v => {
+    v.classList.toggle('active', v.id === `${view}View`);
+    v.classList.toggle('hidden', v.id !== `${view}View`);
+  });
+
+  const [eyebrow, title] = viewTitles[view] || [view, ''];
+  document.getElementById('topbarEyebrow').textContent = eyebrow;
+  document.getElementById('topbarTitle').textContent   = title;
+
+  // Load data
+  if (view === 'students')   loadStudents();
+  if (view === 'attendance') loadAttendance();
+  if (view === 'courses')    loadCourses();
+  if (view === 'analytics')  loadAnalytics();
+
+  // Close mobile sidebar
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebarOverlay').classList.add('hidden');
+}
+
+// =========================================================
+// DASHBOARD
+// =========================================================
+async function loadDashboard() {
+  document.getElementById('todayDate').textContent = new Date().toLocaleDateString('en-IN', {
+    weekday: 'short', month: 'short', day: 'numeric'
+  });
+
+  try {
+    const stats = await api('GET', '/api/admin/dashboard');
+    animateNumber(document.getElementById('kpiStudentVal'), stats.totalStudents);
+    animateNumber(document.getElementById('kpiRecordVal'), stats.totalAttendanceRecords);
+
+    const rate = stats.overallAttendanceRate || 0;
+    document.getElementById('kpiRateVal').textContent = rate.toFixed(1) + '%';
+    animateNumber(document.getElementById('kpiLowVal'), stats.lowAttendanceStudents);
+
+    document.getElementById('todayPresent').textContent = stats.presentToday;
+    document.getElementById('todayAbsent').textContent  = stats.absentToday;
+    document.getElementById('todayLate').textContent    = stats.lateToday;
+
+    const total = stats.presentToday + stats.absentToday + stats.lateToday;
+    const pct   = total > 0 ? Math.round((stats.presentToday / total) * 100) : 0;
+    document.getElementById('donutPct').textContent = pct + '%';
+    renderDonut(stats.presentToday, stats.absentToday, stats.lateToday);
+  } catch (e) {
+    console.warn('Dashboard stats unavailable:', e.message);
+  }
+
+  loadActivityFeed();
+}
+
+function animateNumber(el, target) {
+  if (!el) return;
+  const start = 0;
+  const duration = 800;
+  const startTime = performance.now();
+  function update(now) {
+    const elapsed = now - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    const eased = 1 - Math.pow(1 - progress, 3); // ease-out-cubic
+    el.textContent = Math.round(start + (target - start) * eased).toLocaleString();
+    if (progress < 1) requestAnimationFrame(update);
+  }
+  requestAnimationFrame(update);
+}
+
+function renderDonut(present, absent, late) {
+  const canvas = document.getElementById('donutChart');
+  if (!canvas) return;
+  if (State.donutChart) State.donutChart.destroy();
+
+  State.donutChart = new Chart(canvas, {
+    type: 'doughnut',
+    data: {
+      labels: ['Present', 'Absent', 'Late'],
+      datasets: [{
+        data: [present, absent, late],
+        backgroundColor: ['#22c55e', '#f04c4c', '#f59e0b'],
+        borderWidth: 0,
+        hoverOffset: 4,
+      }]
+    },
+    options: {
+      responsive: true,
+      cutout: '72%',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.label}: ${ctx.parsed}`
+          }
+        }
+      }
+    }
+  });
+}
+
+async function loadActivityFeed() {
+  const feed = document.getElementById('activityFeed');
+  try {
+    const records = await api('GET', '/api/attendance/all');
+    const recent = records.slice(0, 12);
+    if (!recent.length) {
+      feed.innerHTML = '<p style="color:var(--c-text-3);font-size:0.85rem;padding:8px 0">No attendance records yet.</p>';
+      return;
+    }
+    feed.innerHTML = recent.map(r => `
+      <div class="activity-item">
+        <div class="activity-dot ${r.status?.toLowerCase()}"></div>
+        <div>
+          <div class="activity-name">${escHtml(r.studentName || '—')}</div>
+          <div class="activity-meta">${escHtml(r.status || '—')} · ${fmtDateLocal(r.date)} · Course #${r.courseId || '?'}</div>
+        </div>
+      </div>
+    `).join('');
+  } catch (e) {
+    feed.innerHTML = '<p style="color:var(--c-text-3);font-size:0.85rem;padding:8px 0">Unable to load activity.</p>';
+  }
+}
+
+// =========================================================
+// STUDENTS
+// =========================================================
+async function loadStudents() {
+  showLoading('studentsTableBody', 7);
+  try {
+    State.students = await api('GET', '/api/students');
+    renderStudentsTable(State.students);
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+function renderStudentsTable(students) {
+  const tbody = document.getElementById('studentsTableBody');
+  if (!students.length) {
+    tbody.innerHTML = `<tr><td colspan="7" class="table-empty">No students found. Click "Add Student" to get started.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = students.map(s => `
+    <tr>
+      <td class="cell-primary">${escHtml(s.name)}</td>
+      <td>${escHtml(s.email)}</td>
+      <td class="cell-mono">${escHtml(s.rollNumber || '—')}</td>
+      <td>${escHtml(s.department || '—')}</td>
+      <td>${escHtml(s.semester || '—')}</td>
+      <td>${escHtml(s.section || '—')}</td>
+      <td>
+        <div class="table-actions">
+          <button class="btn btn-secondary btn-sm" onclick="openEditStudent(${s.id})">
+            <i data-lucide="pencil"></i>
+          </button>
+          <button class="btn btn-danger btn-sm" onclick="confirmDeleteStudent(${s.id}, '${escHtml(s.name)}')">
+            <i data-lucide="trash-2"></i>
+          </button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+  lucide.createIcons();
+}
+
+function openAddStudent() {
+  State.editingStudentId = null;
+  document.getElementById('studentModalTitle').textContent = 'Add Student';
+  document.getElementById('studentModalSubmit').textContent = 'Add Student';
+  document.getElementById('studentModalForm').reset();
+  document.getElementById('studentModalError').classList.add('hidden');
+  openModal('studentModal');
+}
+
+function openEditStudent(id) {
+  const s = State.students.find(x => x.id === id);
+  if (!s) return;
+  State.editingStudentId = id;
+  document.getElementById('studentModalTitle').textContent = 'Edit Student';
+  document.getElementById('studentModalSubmit').textContent = 'Save Changes';
+  document.getElementById('mStudentName').value    = s.name || '';
+  document.getElementById('mStudentEmail').value   = s.email || '';
+  document.getElementById('mStudentRoll').value    = s.rollNumber || '';
+  document.getElementById('mStudentPhone').value   = s.phone || '';
+  document.getElementById('mStudentDept').value    = s.department || '';
+  document.getElementById('mStudentSem').value     = s.semester || '';
+  document.getElementById('mStudentSection').value = s.section || '';
+  document.getElementById('studentModalError').classList.add('hidden');
+  openModal('studentModal');
+}
+
+async function confirmDeleteStudent(id, name) {
+  if (!confirm(`Delete student "${name}"? This action cannot be undone.`)) return;
+  try {
+    await api('DELETE', `/api/students/${id}`);
+    toast(`Student "${name}" deleted`, 'success');
+    loadStudents();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+document.getElementById('studentModalForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errEl = document.getElementById('studentModalError');
+  errEl.classList.add('hidden');
+
+  const payload = {
+    name:       document.getElementById('mStudentName').value.trim(),
+    email:      document.getElementById('mStudentEmail').value.trim(),
+    rollNumber: document.getElementById('mStudentRoll').value.trim() || null,
+    phone:      document.getElementById('mStudentPhone').value.trim() || null,
+    department: document.getElementById('mStudentDept').value.trim() || null,
+    semester:   document.getElementById('mStudentSem').value.trim() || null,
+    section:    document.getElementById('mStudentSection').value.trim() || null,
+  };
+
+  const btn = document.getElementById('studentModalSubmit');
+  btn.disabled = true;
+  try {
+    if (State.editingStudentId) {
+      await api('PUT', `/api/students/${State.editingStudentId}`, payload);
+      toast('Student updated successfully', 'success');
+    } else {
+      await api('POST', '/api/students', payload);
+      toast('Student added successfully', 'success');
+    }
+    closeModal('studentModal');
+    loadStudents();
+  } catch (e) {
+    errEl.textContent = e.message;
+    errEl.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// Student search
+document.getElementById('studentSearch').addEventListener('input', debounce(function() {
+  const q = this.value.toLowerCase();
+  const filtered = State.students.filter(s =>
+    s.name?.toLowerCase().includes(q) ||
+    s.email?.toLowerCase().includes(q) ||
+    s.rollNumber?.toLowerCase().includes(q)
+  );
+  renderStudentsTable(filtered);
+}, 200));
+
+// =========================================================
+// ATTENDANCE
+// =========================================================
+async function loadAttendance() {
+  showLoading('attendanceTableBody', 6);
+  try {
+    State.attendance = await api('GET', '/api/attendance/all');
+    renderAttendanceTable(State.attendance);
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+function renderAttendanceTable(records) {
+  const tbody = document.getElementById('attendanceTableBody');
+  if (!records.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="table-empty">No attendance records yet.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = records.map(r => `
+    <tr>
+      <td class="cell-primary">${escHtml(r.studentName || '—')}</td>
+      <td>${fmtDateLocal(r.date)}</td>
+      <td>Course #${r.courseId || '?'}</td>
+      <td>${statusBadge(r.status)}</td>
+      <td>${escHtml(r.remarks || '—')}</td>
+      <td>
+        <div class="table-actions">
+          <button class="btn btn-secondary btn-sm" onclick="openEditAttendance(${r.id})">
+            <i data-lucide="pencil"></i>
+          </button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+  lucide.createIcons();
+}
+
+// Filter attendance
+function applyAttendanceFilters() {
+  const dateVal   = document.getElementById('attendanceDateFilter').value;
+  const statusVal = document.getElementById('attendanceStatusFilter').value;
+  let filtered = State.attendance;
+  if (dateVal)   filtered = filtered.filter(r => r.date === dateVal);
+  if (statusVal) filtered = filtered.filter(r => r.status === statusVal);
+  renderAttendanceTable(filtered);
+}
+
+document.getElementById('attendanceDateFilter').addEventListener('change', applyAttendanceFilters);
+document.getElementById('attendanceStatusFilter').addEventListener('change', applyAttendanceFilters);
+
+async function openMarkAttendanceModal() {
+  State.editingAttendanceId = null;
+  document.getElementById('attendanceModalTitle').textContent = 'Mark Attendance';
+  document.getElementById('attendanceModalSubmit').textContent = 'Mark';
+  document.getElementById('attendanceModalForm').reset();
+  document.getElementById('mAttDate').value = new Date().toISOString().split('T')[0];
+  document.getElementById('attendanceModalError').classList.add('hidden');
+
+  await populateStudentSelect('mAttStudent');
+  await populateCourseSelect('mAttCourse');
+  openModal('attendanceModal');
+}
+
+async function openEditAttendance(id) {
+  const r = State.attendance.find(x => x.id === id);
+  if (!r) return;
+  State.editingAttendanceId = id;
+  document.getElementById('attendanceModalTitle').textContent = 'Edit Attendance';
+  document.getElementById('attendanceModalSubmit').textContent = 'Save Changes';
+  document.getElementById('attendanceModalError').classList.add('hidden');
+
+  await populateStudentSelect('mAttStudent');
+  await populateCourseSelect('mAttCourse');
+
+  document.getElementById('mAttStudent').value = r.studentId;
+  document.getElementById('mAttCourse').value  = r.courseId;
+  document.getElementById('mAttDate').value    = r.date;
+  document.getElementById('mAttStatus').value  = r.status;
+  document.getElementById('mAttRemarks').value = r.remarks || '';
+  openModal('attendanceModal');
+}
+
+document.getElementById('attendanceModalForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errEl = document.getElementById('attendanceModalError');
+  errEl.classList.add('hidden');
+
+  const payload = {
+    studentId: Number(document.getElementById('mAttStudent').value),
+    courseId:  Number(document.getElementById('mAttCourse').value),
+    date:      document.getElementById('mAttDate').value,
+    status:    document.getElementById('mAttStatus').value,
+    remarks:   document.getElementById('mAttRemarks').value.trim() || null,
+  };
+
+  const btn = document.getElementById('attendanceModalSubmit');
+  btn.disabled = true;
+  try {
+    if (State.editingAttendanceId) {
+      await api('PUT', `/api/attendance/${State.editingAttendanceId}`, payload);
+      toast('Attendance updated', 'success');
+    } else {
+      await api('POST', '/api/attendance/mark', payload);
+      toast('Attendance marked', 'success');
+    }
+    closeModal('attendanceModal');
+    loadAttendance();
+    if (document.getElementById('dashboardView').classList.contains('active')) {
+      loadDashboard();
+    }
+  } catch (e) {
+    errEl.textContent = e.message;
+    errEl.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+async function populateStudentSelect(selectId) {
+  const sel = document.getElementById(selectId);
+  const current = sel.value;
+  sel.innerHTML = '<option value="">Select a student…</option>';
+  try {
+    if (!State.students.length) State.students = await api('GET', '/api/students');
+    State.students.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.id;
+      opt.textContent = `${s.name} (${s.rollNumber || s.email})`;
+      sel.appendChild(opt);
+    });
+    if (current) sel.value = current;
+  } catch (e) { console.warn(e); }
+}
+
+async function populateCourseSelect(selectId) {
+  const sel = document.getElementById(selectId);
+  const current = sel.value;
+  sel.innerHTML = '<option value="">Select a course…</option>';
+  try {
+    if (!State.courses.length) State.courses = await api('GET', '/api/courses');
+    State.courses.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c.id;
+      opt.textContent = `${c.code} — ${c.name}`;
+      sel.appendChild(opt);
+    });
+    if (current) sel.value = current;
+  } catch (e) { console.warn(e); }
+}
+
+// =========================================================
+// COURSES
+// =========================================================
+async function loadCourses() {
+  showLoading('coursesTableBody', 6);
+  try {
+    State.courses = await api('GET', '/api/courses');
+    renderCoursesTable(State.courses);
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+function renderCoursesTable(courses) {
+  const tbody = document.getElementById('coursesTableBody');
+  if (!courses.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="table-empty">No courses yet. Click "Add Course" to create one.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = courses.map(c => `
+    <tr>
+      <td class="cell-primary">${escHtml(c.name)}</td>
+      <td class="cell-mono">${escHtml(c.code)}</td>
+      <td>${escHtml(c.department || '—')}</td>
+      <td>${c.credits ?? '—'}</td>
+      <td><span class="badge ${c.active ? 'badge-active' : 'badge-inactive'}">${c.active ? 'Active' : 'Inactive'}</span></td>
+      <td>
+        <div class="table-actions">
+          <button class="btn btn-secondary btn-sm" onclick="openEditCourse(${c.id})">
+            <i data-lucide="pencil"></i>
+          </button>
+          <button class="btn btn-danger btn-sm" onclick="confirmDeleteCourse(${c.id}, '${escHtml(c.name)}')">
+            <i data-lucide="trash-2"></i>
+          </button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+  lucide.createIcons();
+}
+
+function openAddCourse() {
+  State.editingCourseId = null;
+  document.getElementById('courseModalTitle').textContent = 'Add Course';
+  document.getElementById('courseModalSubmit').textContent = 'Add Course';
+  document.getElementById('courseModalForm').reset();
+  document.getElementById('courseModalError').classList.add('hidden');
+  openModal('courseModal');
+}
+
+function openEditCourse(id) {
+  const c = State.courses.find(x => x.id === id);
+  if (!c) return;
+  State.editingCourseId = id;
+  document.getElementById('courseModalTitle').textContent = 'Edit Course';
+  document.getElementById('courseModalSubmit').textContent = 'Save Changes';
+  document.getElementById('mCourseName').value    = c.name || '';
+  document.getElementById('mCourseCode').value    = c.code || '';
+  document.getElementById('mCourseDept').value    = c.department || '';
+  document.getElementById('mCourseCredits').value = c.credits || '';
+  document.getElementById('mCourseDesc').value    = c.description || '';
+  document.getElementById('courseModalError').classList.add('hidden');
+  openModal('courseModal');
+}
+
+async function confirmDeleteCourse(id, name) {
+  if (!confirm(`Delete course "${name}"? This action cannot be undone.`)) return;
+  try {
+    await api('DELETE', `/api/courses/${id}`);
+    toast(`Course "${name}" deleted`, 'success');
+    loadCourses();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+document.getElementById('courseModalForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errEl = document.getElementById('courseModalError');
+  errEl.classList.add('hidden');
+
+  const payload = {
+    name:        document.getElementById('mCourseName').value.trim(),
+    code:        document.getElementById('mCourseCode').value.trim(),
+    department:  document.getElementById('mCourseDept').value.trim() || null,
+    credits:     Number(document.getElementById('mCourseCredits').value) || null,
+    description: document.getElementById('mCourseDesc').value.trim() || null,
+    active:      true,
+  };
+
+  const btn = document.getElementById('courseModalSubmit');
+  btn.disabled = true;
+  try {
+    if (State.editingCourseId) {
+      await api('PUT', `/api/courses/${State.editingCourseId}`, payload);
+      toast('Course updated', 'success');
+    } else {
+      await api('POST', '/api/courses', payload);
+      toast('Course created', 'success');
+    }
+    closeModal('courseModal');
+    loadCourses();
+  } catch (e) {
+    errEl.textContent = e.message;
+    errEl.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// Course search
+document.getElementById('courseSearch').addEventListener('input', debounce(function() {
+  const q = this.value.toLowerCase();
+  const filtered = State.courses.filter(c =>
+    c.name?.toLowerCase().includes(q) ||
+    c.code?.toLowerCase().includes(q) ||
+    c.department?.toLowerCase().includes(q)
+  );
+  renderCoursesTable(filtered);
+}, 200));
+
+// =========================================================
+// ANALYTICS
+// =========================================================
+async function loadAnalytics() {
+  showLoading('summaryTableBody', 7);
+  try {
+    const [summary, stats] = await Promise.all([
+      api('GET', '/api/attendance/summary'),
+      api('GET', '/api/admin/dashboard').catch(() => null),
+    ]);
+
+    renderSummaryTable(summary);
+
+    if (stats) {
+      renderBarChart(stats);
+      renderPieChart(stats);
+    }
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+function renderSummaryTable(summary) {
+  const tbody = document.getElementById('summaryTableBody');
+  if (!summary.length) {
+    tbody.innerHTML = `<tr><td colspan="7" class="table-empty">No data available yet.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = summary.map(s => `
+    <tr>
+      <td class="cell-primary">${escHtml(s.studentName)}</td>
+      <td>${s.totalClasses}</td>
+      <td>${s.presentCount}</td>
+      <td>${s.absentCount}</td>
+      <td>${s.lateCount}</td>
+      <td>${pctBar(s.attendancePercentage)}</td>
+      <td>${s.lowAttendance
+        ? '<span class="badge badge-absent">⚠ Low</span>'
+        : '<span class="badge badge-active">Good</span>'}</td>
+    </tr>
+  `).join('');
+}
+
+function renderBarChart(stats) {
+  const canvas = document.getElementById('barChart');
+  if (!canvas) return;
+  if (State.barChart) State.barChart.destroy();
+
+  State.barChart = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: ['Present', 'Absent', 'Late'],
+      datasets: [{
+        label: 'Total',
+        data: [stats.totalPresent, stats.totalAbsent, 0],
+        backgroundColor: ['rgba(34,197,94,0.6)', 'rgba(240,76,76,0.6)', 'rgba(245,158,11,0.6)'],
+        borderColor:     ['#22c55e', '#f04c4c', '#f59e0b'],
+        borderWidth: 1.5,
+        borderRadius: 6,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#9090a8' } },
+        y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#9090a8' } },
+      }
+    }
+  });
+}
+
+function renderPieChart(stats) {
+  const canvas = document.getElementById('pieChart');
+  if (!canvas) return;
+  if (State.pieChart) State.pieChart.destroy();
+
+  State.pieChart = new Chart(canvas, {
+    type: 'doughnut',
+    data: {
+      labels: ['Present', 'Absent'],
+      datasets: [{
+        data: [stats.totalPresent, stats.totalAbsent],
+        backgroundColor: ['rgba(34,197,94,0.7)', 'rgba(240,76,76,0.7)'],
+        borderWidth: 0,
+      }]
+    },
+    options: {
+      responsive: true,
+      cutout: '60%',
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { color: '#9090a8', font: { size: 12 } }
+        }
+      }
+    }
+  });
+}
+
+// =========================================================
+// SETTINGS
+// =========================================================
+function initSettings() {
+  document.getElementById('apiBaseInput').value = Config.apiBase;
+
+  document.getElementById('saveSettingsButton').addEventListener('click', () => {
+    const base = document.getElementById('apiBaseInput').value.trim();
+    Config.apiBase = base;
+    localStorage.setItem('apiBase', base);
+    toast('Settings saved', 'success');
+  });
+
+  document.getElementById('openChangePwdBtn').addEventListener('click', () => {
+    openModal('changePwdModal');
+    document.getElementById('changePwdForm').reset();
+    document.getElementById('changePwdError').classList.add('hidden');
+  });
+
+  document.getElementById('changePwdForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('changePwdError');
+    errEl.classList.add('hidden');
+    try {
+      await api('PUT', '/api/auth/change-password', {
+        currentPassword: document.getElementById('mCurrentPwd').value,
+        newPassword:     document.getElementById('mNewPwd').value,
+      });
+      toast('Password changed successfully', 'success');
+      closeModal('changePwdModal');
+    } catch (e) {
+      errEl.textContent = e.message;
+      errEl.classList.remove('hidden');
+    }
+  });
+}
+
+// =========================================================
+// MODALS
+// =========================================================
+function openModal(id) {
+  document.getElementById(id).classList.remove('hidden');
+  document.getElementById('modalBackdrop').classList.remove('hidden');
+  document.getElementById(id).querySelector('input, select')?.focus();
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.add('hidden');
+  const anyOpen = document.querySelectorAll('.modal:not(.hidden)').length > 0;
+  if (!anyOpen) document.getElementById('modalBackdrop').classList.add('hidden');
+}
+
+document.querySelectorAll('[data-close-modal]').forEach(btn => {
+  btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+});
+
+document.getElementById('modalBackdrop').addEventListener('click', () => {
+  document.querySelectorAll('.modal:not(.hidden)').forEach(m => closeModal(m.id));
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.modal:not(.hidden)').forEach(m => closeModal(m.id));
+    if (!document.getElementById('cmdPalette').classList.contains('hidden')) closeCmdPalette();
+  }
+});
+
+// =========================================================
+// COMMAND PALETTE
+// =========================================================
+const cmdCommands = [
+  { icon: 'layout-dashboard', label: 'Go to Dashboard', action: () => navigateTo('dashboard') },
+  { icon: 'users',           label: 'Go to Students',  action: () => navigateTo('students') },
+  { icon: 'calendar-check',  label: 'Go to Attendance',action: () => navigateTo('attendance') },
+  { icon: 'book-open',       label: 'Go to Courses',   action: () => navigateTo('courses') },
+  { icon: 'bar-chart-2',     label: 'Go to Analytics', action: () => navigateTo('analytics') },
+  { icon: 'user-plus',       label: 'Add Student',     action: openAddStudent },
+  { icon: 'calendar-plus',   label: 'Mark Attendance', action: openMarkAttendanceModal },
+  { icon: 'plus',            label: 'Add Course',      action: openAddCourse },
+  { icon: 'log-out',         label: 'Logout',          action: logout },
+];
+
+let cmdSelectedIndex = -1;
+
+function openCmdPalette() {
+  document.getElementById('cmdPalette').classList.remove('hidden');
+  document.getElementById('cmdBackdrop').classList.remove('hidden');
+  document.getElementById('cmdInput').value = '';
+  renderCmdResults('');
+  document.getElementById('cmdInput').focus();
+}
+
+function closeCmdPalette() {
+  document.getElementById('cmdPalette').classList.add('hidden');
+  document.getElementById('cmdBackdrop').classList.add('hidden');
+}
+
+function renderCmdResults(query) {
+  const q = query.toLowerCase();
+  const filtered = q ? cmdCommands.filter(c => c.label.toLowerCase().includes(q)) : cmdCommands;
+  const container = document.getElementById('cmdResults');
+  container.innerHTML = filtered.map((c, i) => `
+    <div class="cmd-item" data-index="${i}" data-label="${escHtml(c.label)}">
+      <i data-lucide="${c.icon}"></i>
+      <span>${escHtml(c.label)}</span>
+    </div>
+  `).join('');
+  lucide.createIcons({ nodes: [container] });
+
+  container.querySelectorAll('.cmd-item').forEach(item => {
+    item.addEventListener('click', () => {
+      const label = item.dataset.label;
+      const cmd = filtered.find(c => c.label === label);
+      if (cmd) { closeCmdPalette(); cmd.action(); }
+    });
+  });
+
+  cmdSelectedIndex = -1;
+}
+
+document.getElementById('cmdInput').addEventListener('input', function() {
+  renderCmdResults(this.value);
+});
+
+document.getElementById('cmdInput').addEventListener('keydown', e => {
+  const items = document.querySelectorAll('.cmd-item');
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    cmdSelectedIndex = Math.min(cmdSelectedIndex + 1, items.length - 1);
+    items.forEach((el, i) => el.classList.toggle('selected', i === cmdSelectedIndex));
+    items[cmdSelectedIndex]?.scrollIntoView({ block: 'nearest' });
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    cmdSelectedIndex = Math.max(cmdSelectedIndex - 1, 0);
+    items.forEach((el, i) => el.classList.toggle('selected', i === cmdSelectedIndex));
+    items[cmdSelectedIndex]?.scrollIntoView({ block: 'nearest' });
+  } else if (e.key === 'Enter' && cmdSelectedIndex >= 0) {
+    items[cmdSelectedIndex]?.click();
+  }
+});
+
+document.getElementById('cmdBackdrop').addEventListener('click', closeCmdPalette);
+
+// Ctrl+K shortcut
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+    e.preventDefault();
+    if (document.getElementById('cmdPalette').classList.contains('hidden')) {
+      openCmdPalette();
+    } else {
+      closeCmdPalette();
+    }
+  }
+});
+
+// =========================================================
+// THEME TOGGLE
+// =========================================================
+function toggleTheme() {
+  const current = document.documentElement.getAttribute('data-theme');
+  const next    = current === 'light' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('theme', next);
+  updateThemeIcon(next);
+}
+
+function updateThemeIcon(theme) {
+  const icon = theme === 'light' ? 'sun' : 'moon';
+  ['themeIcon', 'settingsThemeIcon'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.setAttribute('data-lucide', icon); lucide.createIcons({ nodes: [el] }); }
+  });
+  const label = document.getElementById('settingsThemeLabel');
+  if (label) label.textContent = theme === 'light' ? 'Light Mode' : 'Dark Mode';
+}
+
+// =========================================================
+// DEBOUNCE
+// =========================================================
+function debounce(fn, delay) {
+  let t;
+  return function(...args) {
+    clearTimeout(t);
+    t = setTimeout(() => fn.apply(this, args), delay);
+  };
+}
+
+// =========================================================
+// COMPACT TABLE MODE
+// =========================================================
+document.getElementById('compactToggle').addEventListener('change', function() {
+  document.body.classList.toggle('compact-tables', this.checked);
+  this.setAttribute('aria-checked', String(this.checked));
+});
+
+// =========================================================
+// EVENT WIRING
+// =========================================================
+function wireEvents() {
+  // Nav items
+  document.querySelectorAll('.nav-item[data-view]').forEach(item => {
+    item.addEventListener('click', () => navigateTo(item.dataset.view));
+  });
+
+  // Logout
+  document.getElementById('logoutButton').addEventListener('click', logout);
+
+  // Theme
+  document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+  document.getElementById('settingsThemeToggle')?.addEventListener('click', toggleTheme);
+
+  // Mobile sidebar
+  document.getElementById('hamburgerBtn').addEventListener('click', () => {
+    document.getElementById('sidebar').classList.add('open');
+    document.getElementById('sidebarOverlay').classList.remove('hidden');
+  });
+  document.getElementById('sidebarCloseBtn').addEventListener('click', () => {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebarOverlay').classList.add('hidden');
+  });
+  document.getElementById('sidebarOverlay').addEventListener('click', () => {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebarOverlay').classList.add('hidden');
+  });
+
+  // Quick action buttons
+  document.getElementById('quickMarkBtn').addEventListener('click', () => {
+    navigateTo('attendance');
+    setTimeout(openMarkAttendanceModal, 150);
+  });
+  document.getElementById('openAddStudentBtn').addEventListener('click', openAddStudent);
+  document.getElementById('openMarkAttendanceBtn').addEventListener('click', openMarkAttendanceModal);
+  document.getElementById('openAddCourseBtn').addEventListener('click', openAddCourse);
+
+  // Global search → command palette
+  document.getElementById('searchInput').addEventListener('focus', openCmdPalette);
+}
+
+// =========================================================
+// INIT
+// =========================================================
+function init() {
+  // Apply saved theme
+  const savedTheme = localStorage.getItem('theme') || 'dark';
+  document.documentElement.setAttribute('data-theme', savedTheme);
+  updateThemeIcon(savedTheme);
+
+  lucide.createIcons();
+  initAuth();
+  initSettings();
+  wireEvents();
+
+  // Auto-login if token exists
+  if (State.token && State.user) {
+    enterApp();
+  }
+}
+
+init();

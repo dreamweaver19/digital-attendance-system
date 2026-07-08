@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AttendIQ — Digital Attendance Management</title>
+    <meta name="description" content="Premium enterprise attendance management system. Track students, mark attendance, and review analytics from a unified admin console." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+
+  <body>
+
+    <!-- ============================================================ -->
+    <!-- LOGIN PAGE                                                    -->
+    <!-- ============================================================ -->
+    <div class="login-page" id="loginPage">
+      <div class="login-hero">
+        <div class="login-hero-content">
+          <div class="brand-lockup">
+            <div class="brand-icon"><i data-lucide="graduation-cap"></i></div>
+            <span class="brand-name">AttendIQ</span>
+          </div>
+          <h1 class="hero-headline">Attendance<br/>Intelligence<br/>Platform</h1>
+          <p class="hero-sub">Track, analyze, and optimize student attendance at scale — built for modern institutions.</p>
+          <div class="hero-stats">
+            <div class="hero-stat"><span class="hero-stat-num">99.9%</span><span>Uptime</span></div>
+            <div class="hero-stat"><span class="hero-stat-num">3 Roles</span><span>Admin · Faculty · Student</span></div>
+            <div class="hero-stat"><span class="hero-stat-num">Real-time</span><span>Analytics</span></div>
+          </div>
+        </div>
+        <div class="login-hero-glow"></div>
+      </div>
+
+      <div class="login-form-panel">
+        <div class="login-form-inner">
+          <div class="login-form-header">
+            <h2 id="loginFormTitle">Welcome back</h2>
+            <p id="loginFormSub">Sign in to your workspace</p>
+          </div>
+
+          <div class="tab-group" role="tablist">
+            <button class="tab-btn active" data-auth-mode="login" type="button" role="tab" aria-selected="true">Sign In</button>
+            <button class="tab-btn" data-auth-mode="register" type="button" role="tab" aria-selected="false">Register</button>
+          </div>
+
+          <form class="auth-form" id="authForm" novalidate>
+            <div class="field-group" id="nameFieldGroup" style="display:none">
+              <label for="authName">Full Name</label>
+              <div class="input-wrapper">
+                <i data-lucide="user" class="input-icon"></i>
+                <input id="authName" name="name" type="text" placeholder="John Smith" autocomplete="name" />
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="authEmail">Email Address</label>
+              <div class="input-wrapper">
+                <i data-lucide="mail" class="input-icon"></i>
+                <input id="authEmail" name="email" type="email" placeholder="you@university.edu" autocomplete="email" required />
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="authPassword">Password</label>
+              <div class="input-wrapper">
+                <i data-lucide="lock" class="input-icon"></i>
+                <input id="authPassword" name="password" type="password" placeholder="Min. 8 characters" autocomplete="current-password" minlength="8" required />
+                <button type="button" class="input-action" id="togglePassword" aria-label="Toggle password visibility">
+                  <i data-lucide="eye" id="eyeIcon"></i>
+                </button>
+              </div>
+            </div>
+            <div class="field-group" id="roleFieldGroup" style="display:none">
+              <label for="authRole">Role</label>
+              <div class="input-wrapper select-wrapper">
+                <i data-lucide="shield" class="input-icon"></i>
+                <select id="authRole" name="role">
+                  <option value="ADMIN">Administrator</option>
+                  <option value="FACULTY">Faculty</option>
+                  <option value="STUDENT">Student</option>
+                </select>
+                <i data-lucide="chevron-down" class="select-chevron"></i>
+              </div>
+            </div>
+
+            <div class="auth-error" id="authError" role="alert" style="display:none"></div>
+
+            <button class="btn btn-primary btn-full" type="submit" id="authSubmit">
+              <span id="authSubmitText">Sign In</span>
+              <span class="btn-spinner hidden" id="authSpinner"><i data-lucide="loader-2" class="spin"></i></span>
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- APP SHELL (authenticated)                                     -->
+    <!-- ============================================================ -->
+    <div class="app-shell hidden" id="appShell">
+
+      <!-- Sidebar -->
+      <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+        <div class="sidebar-top">
+          <div class="sidebar-brand">
+            <div class="brand-icon sm"><i data-lucide="graduation-cap"></i></div>
+            <span class="brand-name">AttendIQ</span>
+          </div>
+          <button class="sidebar-close-btn" id="sidebarCloseBtn" aria-label="Close sidebar">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Primary">
+          <div class="nav-section-label">Main</div>
+          <button class="nav-item active" data-view="dashboard" type="button">
+            <i data-lucide="layout-dashboard"></i>
+            <span>Dashboard</span>
+          </button>
+          <button class="nav-item" data-view="students" type="button">
+            <i data-lucide="users"></i>
+            <span>Students</span>
+          </button>
+          <button class="nav-item" data-view="attendance" type="button">
+            <i data-lucide="calendar-check"></i>
+            <span>Attendance</span>
+          </button>
+          <button class="nav-item" data-view="courses" type="button">
+            <i data-lucide="book-open"></i>
+            <span>Courses</span>
+          </button>
+
+          <div class="nav-section-label" style="margin-top:1rem">Insights</div>
+          <button class="nav-item" data-view="analytics" type="button">
+            <i data-lucide="bar-chart-2"></i>
+            <span>Analytics</span>
+          </button>
+
+          <div class="nav-section-label" style="margin-top:1rem">System</div>
+          <button class="nav-item" data-view="settings" type="button">
+            <i data-lucide="settings"></i>
+            <span>Settings</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="user-chip" id="userChip">
+            <div class="user-avatar" id="userAvatar">A</div>
+            <div class="user-info">
+              <span class="user-name" id="sidebarUserName">Admin</span>
+              <span class="user-role" id="sidebarUserRole">Administrator</span>
+            </div>
+          </div>
+          <div class="sidebar-footer-actions">
+            <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle theme">
+              <i data-lucide="moon" id="themeIcon"></i>
+            </button>
+            <button class="icon-btn danger" id="logoutButton" aria-label="Logout" title="Logout">
+              <i data-lucide="log-out"></i>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Sidebar overlay for mobile -->
+      <div class="sidebar-overlay hidden" id="sidebarOverlay"></div>
+
+      <!-- Main content -->
+      <div class="main-content">
+
+        <!-- Topbar -->
+        <header class="topbar">
+          <div class="topbar-left">
+            <button class="hamburger-btn" id="hamburgerBtn" aria-label="Open sidebar">
+              <i data-lucide="menu"></i>
+            </button>
+            <div>
+              <p class="topbar-eyebrow" id="topbarEyebrow">Dashboard</p>
+              <h1 class="topbar-title" id="topbarTitle">Overview</h1>
+            </div>
+          </div>
+          <div class="topbar-right">
+            <div class="search-bar" id="searchBarWrapper">
+              <i data-lucide="search" class="search-icon"></i>
+              <input type="search" id="searchInput" placeholder="Search students, records…" aria-label="Search" />
+              <kbd class="search-kbd">Ctrl+K</kbd>
+            </div>
+            <button class="btn btn-primary btn-sm" id="quickMarkBtn">
+              <i data-lucide="plus"></i>
+              <span>Mark Attendance</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- =========================================================== -->
+        <!-- DASHBOARD VIEW                                                -->
+        <!-- =========================================================== -->
+        <section class="view active" id="dashboardView" aria-label="Dashboard">
+          <!-- KPI Cards -->
+          <div class="kpi-grid" id="kpiGrid">
+            <article class="kpi-card" id="kpiStudents">
+              <div class="kpi-icon-wrap teal"><i data-lucide="users"></i></div>
+              <div class="kpi-body">
+                <span class="kpi-label">Total Students</span>
+                <strong class="kpi-value" id="kpiStudentVal">—</strong>
+                <span class="kpi-sub">Registered profiles</span>
+              </div>
+            </article>
+            <article class="kpi-card" id="kpiRecords">
+              <div class="kpi-icon-wrap blue"><i data-lucide="calendar-check"></i></div>
+              <div class="kpi-body">
+                <span class="kpi-label">Total Records</span>
+                <strong class="kpi-value" id="kpiRecordVal">—</strong>
+                <span class="kpi-sub">All-time entries</span>
+              </div>
+            </article>
+            <article class="kpi-card" id="kpiRate">
+              <div class="kpi-icon-wrap green"><i data-lucide="trending-up"></i></div>
+              <div class="kpi-body">
+                <span class="kpi-label">Overall Rate</span>
+                <strong class="kpi-value" id="kpiRateVal">—</strong>
+                <span class="kpi-sub">Attendance percentage</span>
+              </div>
+            </article>
+            <article class="kpi-card" id="kpiLow">
+              <div class="kpi-icon-wrap red"><i data-lucide="alert-triangle"></i></div>
+              <div class="kpi-body">
+                <span class="kpi-label">Low Attendance</span>
+                <strong class="kpi-value" id="kpiLowVal">—</strong>
+                <span class="kpi-sub">Students below 75%</span>
+              </div>
+            </article>
+          </div>
+
+          <div class="dashboard-grid">
+            <!-- Today's stats -->
+            <div class="panel today-panel">
+              <div class="panel-header">
+                <div>
+                  <p class="panel-eyebrow">Today</p>
+                  <h2 class="panel-title">Attendance Pulse</h2>
+                </div>
+                <span class="badge badge-outline" id="todayDate"></span>
+              </div>
+              <div class="today-stats" id="todayStats">
+                <div class="today-stat present">
+                  <i data-lucide="check-circle"></i>
+                  <div>
+                    <span class="today-stat-num" id="todayPresent">—</span>
+                    <span class="today-stat-label">Present</span>
+                  </div>
+                </div>
+                <div class="today-stat absent">
+                  <i data-lucide="x-circle"></i>
+                  <div>
+                    <span class="today-stat-num" id="todayAbsent">—</span>
+                    <span class="today-stat-label">Absent</span>
+                  </div>
+                </div>
+                <div class="today-stat late">
+                  <i data-lucide="clock"></i>
+                  <div>
+                    <span class="today-stat-num" id="todayLate">—</span>
+                    <span class="today-stat-label">Late</span>
+                  </div>
+                </div>
+              </div>
+              <!-- Donut chart -->
+              <div class="donut-wrap">
+                <canvas id="donutChart" width="180" height="180"></canvas>
+                <div class="donut-center">
+                  <span class="donut-pct" id="donutPct">—</span>
+                  <span class="donut-label">Present</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Recent Activity -->
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <p class="panel-eyebrow">Recent</p>
+                  <h2 class="panel-title">Activity Feed</h2>
+                </div>
+              </div>
+              <div class="activity-feed" id="activityFeed">
+                <div class="skeleton-list">
+                  <div class="skeleton-item"></div>
+                  <div class="skeleton-item"></div>
+                  <div class="skeleton-item"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================== -->
+        <!-- STUDENTS VIEW                                                 -->
+        <!-- =========================================================== -->
+        <section class="view hidden" id="studentsView" aria-label="Students">
+          <div class="view-toolbar">
+            <div class="toolbar-left">
+              <div class="search-bar inline">
+                <i data-lucide="search" class="search-icon"></i>
+                <input type="search" id="studentSearch" placeholder="Search by name, email, roll…" aria-label="Search students" />
+              </div>
+            </div>
+            <button class="btn btn-primary" id="openAddStudentBtn">
+              <i data-lucide="user-plus"></i>
+              Add Student
+            </button>
+          </div>
+
+          <div class="panel table-panel">
+            <div class="table-wrap">
+              <table id="studentsTable" aria-label="Students table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Roll No.</th>
+                    <th>Department</th>
+                    <th>Semester</th>
+                    <th>Section</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="studentsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================== -->
+        <!-- ATTENDANCE VIEW                                               -->
+        <!-- =========================================================== -->
+        <section class="view hidden" id="attendanceView" aria-label="Attendance">
+          <div class="view-toolbar">
+            <div class="toolbar-left">
+              <div class="filter-group">
+                <div class="input-wrapper">
+                  <i data-lucide="calendar" class="input-icon"></i>
+                  <input type="date" id="attendanceDateFilter" aria-label="Filter by date" />
+                </div>
+                <div class="input-wrapper select-wrapper">
+                  <i data-lucide="filter" class="input-icon"></i>
+                  <select id="attendanceStatusFilter" aria-label="Filter by status">
+                    <option value="">All Statuses</option>
+                    <option value="PRESENT">Present</option>
+                    <option value="ABSENT">Absent</option>
+                    <option value="LATE">Late</option>
+                    <option value="EXCUSED">Excused</option>
+                  </select>
+                  <i data-lucide="chevron-down" class="select-chevron"></i>
+                </div>
+              </div>
+            </div>
+            <button class="btn btn-primary" id="openMarkAttendanceBtn">
+              <i data-lucide="calendar-plus"></i>
+              Mark Attendance
+            </button>
+          </div>
+
+          <div class="panel table-panel">
+            <div class="table-wrap">
+              <table id="attendanceTable" aria-label="Attendance records table">
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    <th>Date</th>
+                    <th>Course</th>
+                    <th>Status</th>
+                    <th>Remarks</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="attendanceTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================== -->
+        <!-- COURSES VIEW                                                  -->
+        <!-- =========================================================== -->
+        <section class="view hidden" id="coursesView" aria-label="Courses">
+          <div class="view-toolbar">
+            <div class="toolbar-left">
+              <div class="search-bar inline">
+                <i data-lucide="search" class="search-icon"></i>
+                <input type="search" id="courseSearch" placeholder="Search courses…" aria-label="Search courses" />
+              </div>
+            </div>
+            <button class="btn btn-primary" id="openAddCourseBtn">
+              <i data-lucide="plus"></i>
+              Add Course
+            </button>
+          </div>
+
+          <div class="panel table-panel">
+            <div class="table-wrap">
+              <table id="coursesTable" aria-label="Courses table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Code</th>
+                    <th>Department</th>
+                    <th>Credits</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="coursesTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================== -->
+        <!-- ANALYTICS VIEW                                                -->
+        <!-- =========================================================== -->
+        <section class="view hidden" id="analyticsView" aria-label="Analytics">
+          <div class="analytics-grid">
+            <div class="panel chart-panel">
+              <div class="panel-header">
+                <div>
+                  <p class="panel-eyebrow">Overview</p>
+                  <h2 class="panel-title">Attendance Distribution</h2>
+                </div>
+              </div>
+              <canvas id="barChart" height="220"></canvas>
+            </div>
+
+            <div class="panel chart-panel">
+              <div class="panel-header">
+                <div>
+                  <p class="panel-eyebrow">Status Split</p>
+                  <h2 class="panel-title">Overall Breakdown</h2>
+                </div>
+              </div>
+              <canvas id="pieChart" height="220"></canvas>
+            </div>
+          </div>
+
+          <div class="panel" style="margin-top:1rem">
+            <div class="panel-header">
+              <div>
+                <p class="panel-eyebrow">Per-Student</p>
+                <h2 class="panel-title">Attendance Summary</h2>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table id="summaryTable" aria-label="Attendance summary table">
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    <th>Total</th>
+                    <th>Present</th>
+                    <th>Absent</th>
+                    <th>Late</th>
+                    <th>Percentage</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="summaryTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================== -->
+        <!-- SETTINGS VIEW                                                 -->
+        <!-- =========================================================== -->
+        <section class="view hidden" id="settingsView" aria-label="Settings">
+          <div class="settings-grid">
+            <div class="panel settings-panel">
+              <h2 class="panel-title" style="margin-bottom:1.5rem">Workspace Settings</h2>
+
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>API Base URL</strong>
+                  <p>The backend server URL used by this browser session.</p>
+                </div>
+                <div class="setting-control">
+                  <div class="input-wrapper">
+                    <i data-lucide="server" class="input-icon"></i>
+                    <input id="apiBaseInput" type="url" placeholder="http://localhost:8080" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Theme</strong>
+                  <p>Switch between dark and light mode.</p>
+                </div>
+                <div class="setting-control">
+                  <button class="btn btn-secondary" id="settingsThemeToggle">
+                    <i data-lucide="moon" id="settingsThemeIcon"></i>
+                    <span id="settingsThemeLabel">Dark Mode</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Compact Tables</strong>
+                  <p>Reduce row height for denser data review.</p>
+                </div>
+                <div class="setting-control">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="compactToggle" role="switch" aria-checked="false" />
+                    <span class="toggle-track"></span>
+                  </label>
+                </div>
+              </div>
+
+              <div style="margin-top:1.5rem">
+                <button class="btn btn-primary" id="saveSettingsButton">
+                  <i data-lucide="save"></i>
+                  Save Settings
+                </button>
+              </div>
+            </div>
+
+            <div class="panel settings-panel">
+              <h2 class="panel-title" style="margin-bottom:1.5rem">Account</h2>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Change Password</strong>
+                  <p>Update your login credentials.</p>
+                </div>
+                <div class="setting-control">
+                  <button class="btn btn-secondary" id="openChangePwdBtn">
+                    <i data-lucide="key"></i>
+                    Change Password
+                  </button>
+                </div>
+              </div>
+              <div class="account-info" id="accountInfo">
+                <div class="account-row"><span>Email</span><strong id="accountEmail">—</strong></div>
+                <div class="account-row"><span>Role</span><strong id="accountRole">—</strong></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div><!-- /main-content -->
+    </div><!-- /app-shell -->
+
+    <!-- ============================================================ -->
+    <!-- MODALS                                                         -->
+    <!-- ============================================================ -->
+
+    <!-- Modal Backdrop -->
+    <div class="modal-backdrop hidden" id="modalBackdrop" aria-hidden="true"></div>
+
+    <!-- Add / Edit Student Modal -->
+    <div class="modal hidden" id="studentModal" role="dialog" aria-modal="true" aria-labelledby="studentModalTitle">
+      <div class="modal-header">
+        <h3 id="studentModalTitle">Add Student</h3>
+        <button class="modal-close-btn" data-close-modal="studentModal" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <form id="studentModalForm" novalidate>
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="field-group">
+              <label for="mStudentName">Full Name *</label>
+              <div class="input-wrapper">
+                <i data-lucide="user" class="input-icon"></i>
+                <input id="mStudentName" type="text" placeholder="John Smith" required />
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="mStudentEmail">Email *</label>
+              <div class="input-wrapper">
+                <i data-lucide="mail" class="input-icon"></i>
+                <input id="mStudentEmail" type="email" placeholder="john@uni.edu" required />
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="mStudentRoll">Roll Number</label>
+              <div class="input-wrapper">
+                <i data-lucide="hash" class="input-icon"></i>
+                <input id="mStudentRoll" type="text" placeholder="CS2024001" />
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="mStudentPhone">Phone</label>
+              <div class="input-wrapper">
+                <i data-lucide="phone" class="input-icon"></i>
+                <input id="mStudentPhone" type="tel" placeholder="+91 9876543210" />
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="mStudentDept">Department</label>
+              <div class="input-wrapper">
+                <i data-lucide="building-2" class="input-icon"></i>
+                <input id="mStudentDept" type="text" placeholder="Computer Science" />
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="mStudentSem">Semester</label>
+              <div class="input-wrapper">
+                <i data-lucide="layers" class="input-icon"></i>
+                <input id="mStudentSem" type="text" placeholder="4th" />
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="mStudentSection">Section</label>
+              <div class="input-wrapper">
+                <i data-lucide="tag" class="input-icon"></i>
+                <input id="mStudentSection" type="text" placeholder="A" />
+              </div>
+            </div>
+          </div>
+          <div class="modal-error hidden" id="studentModalError" role="alert"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="studentModal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="studentModalSubmit">Add Student</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Mark / Edit Attendance Modal -->
+    <div class="modal hidden" id="attendanceModal" role="dialog" aria-modal="true" aria-labelledby="attendanceModalTitle">
+      <div class="modal-header">
+        <h3 id="attendanceModalTitle">Mark Attendance</h3>
+        <button class="modal-close-btn" data-close-modal="attendanceModal" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <form id="attendanceModalForm" novalidate>
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="field-group">
+              <label for="mAttStudent">Student *</label>
+              <div class="input-wrapper select-wrapper">
+                <i data-lucide="user" class="input-icon"></i>
+                <select id="mAttStudent" required>
+                  <option value="">Select a student…</option>
+                </select>
+                <i data-lucide="chevron-down" class="select-chevron"></i>
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="mAttCourse">Course *</label>
+              <div class="input-wrapper select-wrapper">
+                <i data-lucide="book-open" class="input-icon"></i>
+                <select id="mAttCourse" required>
+                  <option value="">Select a course…</option>
+                </select>
+                <i data-lucide="chevron-down" class="select-chevron"></i>
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="mAttDate">Date *</label>
+              <div class="input-wrapper">
+                <i data-lucide="calendar" class="input-icon"></i>
+                <input id="mAttDate" type="date" required />
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="mAttStatus">Status *</label>
+              <div class="input-wrapper select-wrapper">
+                <i data-lucide="activity" class="input-icon"></i>
+                <select id="mAttStatus" required>
+                  <option value="PRESENT">Present</option>
+                  <option value="ABSENT">Absent</option>
+                  <option value="LATE">Late</option>
+                  <option value="EXCUSED">Excused</option>
+                </select>
+                <i data-lucide="chevron-down" class="select-chevron"></i>
+              </div>
+            </div>
+            <div class="field-group" style="grid-column:1/-1">
+              <label for="mAttRemarks">Remarks</label>
+              <div class="input-wrapper">
+                <i data-lucide="message-square" class="input-icon"></i>
+                <input id="mAttRemarks" type="text" placeholder="Optional notes…" />
+              </div>
+            </div>
+          </div>
+          <div class="modal-error hidden" id="attendanceModalError" role="alert"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="attendanceModal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="attendanceModalSubmit">Save</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Add / Edit Course Modal -->
+    <div class="modal hidden" id="courseModal" role="dialog" aria-modal="true" aria-labelledby="courseModalTitle">
+      <div class="modal-header">
+        <h3 id="courseModalTitle">Add Course</h3>
+        <button class="modal-close-btn" data-close-modal="courseModal" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <form id="courseModalForm" novalidate>
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="field-group">
+              <label for="mCourseName">Course Name *</label>
+              <div class="input-wrapper">
+                <i data-lucide="book-open" class="input-icon"></i>
+                <input id="mCourseName" type="text" placeholder="Data Structures" required />
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="mCourseCode">Course Code *</label>
+              <div class="input-wrapper">
+                <i data-lucide="hash" class="input-icon"></i>
+                <input id="mCourseCode" type="text" placeholder="CS301" required />
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="mCourseDept">Department</label>
+              <div class="input-wrapper">
+                <i data-lucide="building-2" class="input-icon"></i>
+                <input id="mCourseDept" type="text" placeholder="Computer Science" />
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="mCourseCredits">Credits</label>
+              <div class="input-wrapper">
+                <i data-lucide="star" class="input-icon"></i>
+                <input id="mCourseCredits" type="number" min="1" max="10" placeholder="4" />
+              </div>
+            </div>
+            <div class="field-group" style="grid-column:1/-1">
+              <label for="mCourseDesc">Description</label>
+              <div class="input-wrapper">
+                <i data-lucide="align-left" class="input-icon"></i>
+                <input id="mCourseDesc" type="text" placeholder="Brief course description…" />
+              </div>
+            </div>
+          </div>
+          <div class="modal-error hidden" id="courseModalError" role="alert"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="courseModal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="courseModalSubmit">Add Course</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Change Password Modal -->
+    <div class="modal hidden" id="changePwdModal" role="dialog" aria-modal="true" aria-labelledby="changePwdTitle">
+      <div class="modal-header">
+        <h3 id="changePwdTitle">Change Password</h3>
+        <button class="modal-close-btn" data-close-modal="changePwdModal" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <form id="changePwdForm" novalidate>
+        <div class="modal-body">
+          <div class="field-group">
+            <label for="mCurrentPwd">Current Password</label>
+            <div class="input-wrapper">
+              <i data-lucide="lock" class="input-icon"></i>
+              <input id="mCurrentPwd" type="password" placeholder="Current password" required />
+            </div>
+          </div>
+          <div class="field-group">
+            <label for="mNewPwd">New Password</label>
+            <div class="input-wrapper">
+              <i data-lucide="key" class="input-icon"></i>
+              <input id="mNewPwd" type="password" placeholder="Min. 8 characters" minlength="8" required />
+            </div>
+          </div>
+          <div class="modal-error hidden" id="changePwdError" role="alert"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="changePwdModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Update Password</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- TOAST NOTIFICATIONS                                           -->
+    <!-- ============================================================ -->
+    <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="false"></div>
+
+    <!-- ============================================================ -->
+    <!-- COMMAND PALETTE                                               -->
+    <!-- ============================================================ -->
+    <div class="cmd-backdrop hidden" id="cmdBackdrop"></div>
+    <div class="cmd-palette hidden" id="cmdPalette" role="dialog" aria-label="Command palette">
+      <div class="cmd-search-wrap">
+        <i data-lucide="search"></i>
+        <input id="cmdInput" type="text" placeholder="Type a command or search…" autocomplete="off" />
+      </div>
+      <div class="cmd-results" id="cmdResults"></div>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

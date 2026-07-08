@@ -71,21 +71,21 @@ INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at
 INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (6, 2, CURRENT_DATE, 'PRESENT', NULL, CURRENT_TIMESTAMP);
 
 -- Attendance records — yesterday
-INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (1, 1, CURRENT_DATE - INTERVAL '1 DAY', 'PRESENT', NULL, CURRENT_TIMESTAMP);
-INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (2, 1, CURRENT_DATE - INTERVAL '1 DAY', 'PRESENT', NULL, CURRENT_TIMESTAMP);
-INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (3, 1, CURRENT_DATE - INTERVAL '1 DAY', 'PRESENT', NULL, CURRENT_TIMESTAMP);
-INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (4, 1, CURRENT_DATE - INTERVAL '1 DAY', 'ABSENT',  NULL, CURRENT_TIMESTAMP);
-INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (5, 1, CURRENT_DATE - INTERVAL '1 DAY', 'PRESENT', NULL, CURRENT_TIMESTAMP);
-INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (6, 2, CURRENT_DATE - INTERVAL '1 DAY', 'LATE',    NULL, CURRENT_TIMESTAMP);
-INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (7, 2, CURRENT_DATE - INTERVAL '1 DAY', 'PRESENT', NULL, CURRENT_TIMESTAMP);
-INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (8, 2, CURRENT_DATE - INTERVAL '1 DAY', 'EXCUSED', 'Medical', CURRENT_TIMESTAMP);
+INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (1, 1, CURRENT_DATE - 1, 'PRESENT', NULL, CURRENT_TIMESTAMP);
+INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (2, 1, CURRENT_DATE - 1, 'PRESENT', NULL, CURRENT_TIMESTAMP);
+INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (3, 1, CURRENT_DATE - 1, 'PRESENT', NULL, CURRENT_TIMESTAMP);
+INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (4, 1, CURRENT_DATE - 1, 'ABSENT',  NULL, CURRENT_TIMESTAMP);
+INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (5, 1, CURRENT_DATE - 1, 'PRESENT', NULL, CURRENT_TIMESTAMP);
+INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (6, 2, CURRENT_DATE - 1, 'LATE',    NULL, CURRENT_TIMESTAMP);
+INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (7, 2, CURRENT_DATE - 1, 'PRESENT', NULL, CURRENT_TIMESTAMP);
+INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (8, 2, CURRENT_DATE - 1, 'EXCUSED', 'Medical', CURRENT_TIMESTAMP);
 
 -- Attendance records — 2 days ago
-INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (1, 3, CURRENT_DATE - INTERVAL '2 DAY', 'PRESENT', NULL, CURRENT_TIMESTAMP);
-INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (2, 3, CURRENT_DATE - INTERVAL '2 DAY', 'ABSENT',  NULL, CURRENT_TIMESTAMP);
-INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (3, 3, CURRENT_DATE - INTERVAL '2 DAY', 'PRESENT', NULL, CURRENT_TIMESTAMP);
-INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (9, 3, CURRENT_DATE - INTERVAL '2 DAY', 'PRESENT', NULL, CURRENT_TIMESTAMP);
-INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (10,3, CURRENT_DATE - INTERVAL '2 DAY', 'LATE',    NULL, CURRENT_TIMESTAMP);
-INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (4, 4, CURRENT_DATE - INTERVAL '2 DAY', 'PRESENT', NULL, CURRENT_TIMESTAMP);
-INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (5, 4, CURRENT_DATE - INTERVAL '2 DAY', 'PRESENT', NULL, CURRENT_TIMESTAMP);
-INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (7, 4, CURRENT_DATE - INTERVAL '2 DAY', 'ABSENT',  NULL, CURRENT_TIMESTAMP);
+INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (1, 3, CURRENT_DATE - 2, 'PRESENT', NULL, CURRENT_TIMESTAMP);
+INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (2, 3, CURRENT_DATE - 2, 'ABSENT',  NULL, CURRENT_TIMESTAMP);
+INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (3, 3, CURRENT_DATE - 2, 'PRESENT', NULL, CURRENT_TIMESTAMP);
+INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (9, 3, CURRENT_DATE - 2, 'PRESENT', NULL, CURRENT_TIMESTAMP);
+INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (10,3, CURRENT_DATE - 2, 'LATE',    NULL, CURRENT_TIMESTAMP);
+INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (4, 4, CURRENT_DATE - 2, 'PRESENT', NULL, CURRENT_TIMESTAMP);
+INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (5, 4, CURRENT_DATE - 2, 'PRESENT', NULL, CURRENT_TIMESTAMP);
+INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (7, 4, CURRENT_DATE - 2, 'ABSENT',  NULL, CURRENT_TIMESTAMP);

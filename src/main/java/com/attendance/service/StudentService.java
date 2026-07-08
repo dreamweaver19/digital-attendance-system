@@ -1,23 +1,124 @@
 package com.attendance.service;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import java.util.List;
-
+import com.attendance.dto.StudentRequest;
+import com.attendance.dto.StudentResponse;
+import com.attendance.exception.BadRequestException;
+import com.attendance.exception.NotFoundException;
 import com.attendance.model.Student;
 import com.attendance.repository.StudentRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Locale;
 
 @Service
 public class StudentService {
 
-    @Autowired
-    private StudentRepository repo;
+    private static final Logger log = LoggerFactory.getLogger(StudentService.class);
 
-    public Student addStudent(Student student){
-        return repo.save(student);
+    private final StudentRepository studentRepository;
+
+    public StudentService(StudentRepository studentRepository) {
+        this.studentRepository = studentRepository;
     }
 
-    public List<Student> getStudents(){
-        return repo.findAll();
+    @Transactional
+    public StudentResponse addStudent(StudentRequest request) {
+        String email = normalizeEmail(request.getEmail());
+        if (studentRepository.existsByEmail(email)) {
+            throw new BadRequestException("A student with this email already exists");
+        }
+        if (request.getRollNumber() != null && !request.getRollNumber().isBlank()
+                && studentRepository.existsByRollNumber(request.getRollNumber().trim())) {
+            throw new BadRequestException("A student with this roll number already exists");
+        }
+
+        Student student = new Student();
+        student.setName(request.getName().trim());
+        student.setEmail(email);
+        student.setRollNumber(request.getRollNumber() != null ? request.getRollNumber().trim() : null);
+        student.setDepartment(request.getDepartment());
+        student.setSemester(request.getSemester());
+        student.setSection(request.getSection());
+        student.setPhone(request.getPhone());
+
+        Student saved = studentRepository.save(student);
+        log.info("Added student: {} ({})", saved.getName(), saved.getEmail());
+        return toResponse(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public List<StudentResponse> getStudents() {
+        return studentRepository.findAll().stream().map(this::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public StudentResponse getStudent(Long id) {
+        return studentRepository.findById(id)
+                .map(this::toResponse)
+                .orElseThrow(() -> new NotFoundException("Student not found with id: " + id));
+    }
+
+    @Transactional
+    public StudentResponse updateStudent(Long id, StudentRequest request) {
+        Student student = studentRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Student not found with id: " + id));
+        String newEmail = normalizeEmail(request.getEmail());
+        if (!student.getEmail().equals(newEmail) && studentRepository.existsByEmail(newEmail)) {
+            throw new BadRequestException("A student with this email already exists");
+        }
+        student.setName(request.getName().trim());
+        student.setEmail(newEmail);
+        student.setRollNumber(request.getRollNumber() != null ? request.getRollNumber().trim() : null);
+        student.setDepartment(request.getDepartment());
+        student.setSemester(request.getSemester());
+        student.setSection(request.getSection());
+        student.setPhone(request.getPhone());
+        Student saved = studentRepository.save(student);
+        log.info("Updated student: {} (id={})", saved.getName(), id);
+        return toResponse(saved);
+    }
+
+    @Transactional
+    public void deleteStudent(Long id) {
+        if (!studentRepository.existsById(id)) {
+            throw new NotFoundException("Student not found with id: " + id);
+        }
+        studentRepository.deleteById(id);
+        log.info("Deleted student id={}", id);
+    }
+
+    @Transactional(readOnly = true)
+    public List<StudentResponse> searchStudents(String query) {
+        if (query == null || query.isBlank()) return getStudents();
+        return studentRepository.searchByNameOrEmailOrRollNumber(query.trim()).stream()
+                .map(this::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Student getStudentEntityById(Long id) {
+        return studentRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Student not found with id: " + id));
+    }
+
+    private String normalizeEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    public StudentResponse toResponse(Student s) {
+        StudentResponse r = new StudentResponse();
+        r.setId(s.getId());
+        r.setName(s.getName());
+        r.setEmail(s.getEmail());
+        r.setRollNumber(s.getRollNumber());
+        r.setDepartment(s.getDepartment());
+        r.setSemester(s.getSemester());
+        r.setSection(s.getSection());
+        r.setPhone(s.getPhone());
+        r.setCreatedAt(s.getCreatedAt());
+        return r;
     }
 }

@@ -1,26 +1,89 @@
 package com.attendance.controller;
-import org.springframework.beans.factory.annotation.Autowired;
+
+import com.attendance.dto.AttendanceRequest;
+import com.attendance.dto.AttendanceResponse;
+import com.attendance.dto.AttendanceSummaryDto;
+import com.attendance.service.AttendanceService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
-
-import com.attendance.model.Attendance;
-import com.attendance.service.AttendanceService;
 
 @RestController
 @RequestMapping("/api/attendance")
-@CrossOrigin("*")
+@Tag(name = "Attendance", description = "Attendance marking, querying, and analytics")
 public class AttendanceController {
-    @Autowired
-    private AttendanceService service;
+
+    private final AttendanceService attendanceService;
+
+    public AttendanceController(AttendanceService attendanceService) {
+        this.attendanceService = attendanceService;
+    }
 
     @PostMapping("/mark")
-    public Attendance markAttendance(@RequestBody Attendance attendance){
-        return service.markAttendance(attendance);
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('ADMIN', 'FACULTY')")
+    @Operation(summary = "Mark attendance for a student")
+    public AttendanceResponse markAttendance(@Valid @RequestBody AttendanceRequest request) {
+        return attendanceService.markAttendance(request);
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'FACULTY')")
+    @Operation(summary = "Edit an existing attendance record")
+    public AttendanceResponse editAttendance(@PathVariable Long id, @Valid @RequestBody AttendanceRequest request) {
+        return attendanceService.editAttendance(id, request);
     }
 
     @GetMapping("/all")
-    public List<Attendance> getAll(){
-        return service.getAllAttendance();
+    @Operation(summary = "Get all attendance records")
+    public List<AttendanceResponse> getAll() {
+        return attendanceService.getAllAttendance();
+    }
+
+    @GetMapping("/student/{studentId}")
+    @Operation(summary = "Get attendance for a specific student")
+    public List<AttendanceResponse> getByStudent(@PathVariable Long studentId) {
+        return attendanceService.getAttendanceByStudent(studentId);
+    }
+
+    @GetMapping("/date/{date}")
+    @Operation(summary = "Get attendance for a specific date")
+    public List<AttendanceResponse> getByDate(
+            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return attendanceService.getAttendanceByDate(date);
+    }
+
+    @GetMapping("/course/{courseId}")
+    @Operation(summary = "Get attendance for a specific course")
+    public List<AttendanceResponse> getByCourse(@PathVariable Long courseId) {
+        return attendanceService.getAttendanceByCourse(courseId);
+    }
+
+    @GetMapping("/student/{studentId}/range")
+    @Operation(summary = "Get attendance for a student within a date range")
+    public List<AttendanceResponse> getByStudentAndDateRange(
+            @PathVariable Long studentId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return attendanceService.getAttendanceByStudentAndDateRange(studentId, from, to);
+    }
+
+    @GetMapping("/summary")
+    @Operation(summary = "Get attendance summary for all students")
+    public List<AttendanceSummaryDto> getSummary() {
+        return attendanceService.getAttendanceSummary();
+    }
+
+    @GetMapping("/summary/student/{studentId}")
+    @Operation(summary = "Get attendance summary for a specific student")
+    public AttendanceSummaryDto getStudentSummary(@PathVariable Long studentId) {
+        return attendanceService.getStudentAttendanceSummary(studentId);
     }
 }

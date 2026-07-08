@@ -1,28 +1,79 @@
 package com.attendance.controller;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import com.attendance.dto.StudentRequest;
+import com.attendance.dto.StudentResponse;
+import com.attendance.service.StudentService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-import com.attendance.model.Student;
-import com.attendance.service.StudentService;
-
 @RestController
-@RequestMapping("/api/student")
-@CrossOrigin("*")
+@RequestMapping("/api/students")
+@Tag(name = "Students", description = "Student profile management")
 public class StudentController {
 
-    @Autowired
-    private StudentService service;
+    private final StudentService studentService;
 
+    public StudentController(StudentService studentService) {
+        this.studentService = studentService;
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('ADMIN', 'FACULTY')")
+    @Operation(summary = "Add a new student")
+    public StudentResponse addStudent(@Valid @RequestBody StudentRequest request) {
+        return studentService.addStudent(request);
+    }
+
+    @GetMapping
+    @Operation(summary = "Get all students")
+    public List<StudentResponse> getStudents() {
+        return studentService.getStudents();
+    }
+
+    @GetMapping("/{id}")
+    @Operation(summary = "Get student by ID")
+    public StudentResponse getStudent(@PathVariable Long id) {
+        return studentService.getStudent(id);
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'FACULTY')")
+    @Operation(summary = "Update a student")
+    public StudentResponse updateStudent(@PathVariable Long id, @Valid @RequestBody StudentRequest request) {
+        return studentService.updateStudent(id, request);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Delete a student")
+    public void deleteStudent(@PathVariable Long id) {
+        studentService.deleteStudent(id);
+    }
+
+    @GetMapping("/search")
+    @Operation(summary = "Search students")
+    public List<StudentResponse> searchStudents(@RequestParam(required = false) String q) {
+        return studentService.searchStudents(q);
+    }
+
+    // Legacy aliases for frontend compatibility
     @PostMapping("/add")
-    public Student addStudent(@RequestBody Student student){
-        return service.addStudent(student);
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('ADMIN', 'FACULTY')")
+    public StudentResponse addStudentLegacy(@Valid @RequestBody StudentRequest request) {
+        return studentService.addStudent(request);
     }
 
     @GetMapping("/all")
-    public List<Student> getStudents(){
-        return service.getStudents();
+    public List<StudentResponse> getStudentsLegacy() {
+        return studentService.getStudents();
     }
 }

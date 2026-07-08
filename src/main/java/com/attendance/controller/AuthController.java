@@ -1,49 +1,53 @@
 package com.attendance.controller;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import com.attendance.dto.AuthRequest;
+import com.attendance.dto.AuthResponse;
+import com.attendance.dto.ChangePasswordRequest;
+import com.attendance.dto.UserResponse;
+import com.attendance.service.AuthService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import com.attendance.model.User;
-import com.attendance.repository.UserRepository;
-import com.attendance.security.JwtUtil;
-
-import java.util.HashMap;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
-@CrossOrigin("*")
+@Tag(name = "Authentication", description = "User authentication and profile management")
 public class AuthController {
 
-@Autowired
-private UserRepository repo;
+    private final AuthService authService;
 
-@Autowired
-private JwtUtil jwtUtil;
+    public AuthController(AuthService authService) {
+        this.authService = authService;
+    }
 
-@PostMapping("/register")
-public User register(@RequestBody User user){
+    @PostMapping("/register")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Register a new user")
+    public AuthResponse register(@Valid @RequestBody AuthRequest request) {
+        return authService.register(request);
+    }
 
-return repo.save(user);
+    @PostMapping("/login")
+    @Operation(summary = "Login")
+    public AuthResponse login(@Valid @RequestBody AuthRequest request) {
+        return authService.login(request);
+    }
 
-}
+    @GetMapping("/me")
+    @Operation(summary = "Get current user")
+    public UserResponse me() {
+        return authService.getMe();
+    }
 
-@PostMapping("/login")
-public Map<String,String> login(@RequestBody User user){
-
-User existing = repo.findByEmail(user.getEmail());
-
-if(existing==null || !existing.getPassword().equals(user.getPassword())){
-throw new RuntimeException("Invalid credentials");
-}
-
-String token = jwtUtil.generateToken(existing.getEmail());
-
-Map<String,String> response = new HashMap<>();
-response.put("token",token);
-
-return response;
-
-}
-
+    @PutMapping("/change-password")
+    @Operation(summary = "Change password")
+    public ResponseEntity<Map<String, String>> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        authService.changePassword(request);
+        return ResponseEntity.ok(Map.of("message", "Password changed successfully"));
+    }
 }

@@ -42,12 +42,17 @@ public class AuthService {
         if (userRepository.existsByEmail(email)) {
             throw new BadRequestException("An account with this email already exists");
         }
-        Role role = parseRole(request.getRole());
+        if (request.getRole() != null && !request.getRole().isBlank()
+                && !"STUDENT".equalsIgnoreCase(request.getRole().trim())) {
+            throw new BadRequestException("Public registration is for students only");
+        }
+        Role role = Role.STUDENT;
 
         User user = new User();
         user.setEmail(email);
-        user.setName(request.getName() != null && !request.getName().isBlank()
-                ? request.getName().trim() : email.split("@")[0]);
+        String name = request.getName() == null || request.getName().isBlank()
+                ? email.split("@")[0] : request.getName().trim();
+        user.setName(name.length() < 2 ? "Student" : name);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole(role);
         user.setEnabled(true);
@@ -105,15 +110,6 @@ public class AuthService {
                 .orElseThrow(() -> new NotFoundException("User not found"));
         user.setEnabled(!user.isEnabled());
         userRepository.save(user);
-    }
-
-    private Role parseRole(String roleStr) {
-        if (roleStr == null || roleStr.isBlank()) return Role.ADMIN;
-        try {
-            return Role.valueOf(roleStr.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            throw new BadRequestException("Role must be one of: ADMIN, FACULTY, STUDENT");
-        }
     }
 
     private String normalizeEmail(String email) {

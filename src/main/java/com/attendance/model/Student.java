@@ -20,6 +20,12 @@ public class Student {
     @Column(name = "id")
     private Long id;
 
+    @Column(name = "linked_user_id", unique = true)
+    private Long linkedUserId;
+
+    public Long getLinkedUserId() { return linkedUserId; }
+    public void setLinkedUserId(Long id) { linkedUserId = id; }
+
     @NotBlank(message = "Name is required")
     @Size(min = 2, max = 100)
     @Column(name = "name", nullable = false, length = 100)

@@ -1,6 +1,6 @@
 package com.attendance.controller;
 
-import com.attendance.model.User;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import com.attendance.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,7 +37,7 @@ class AuthControllerTest {
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.token", notNullValue()))
                 .andExpect(jsonPath("$.email").value("student@example.com"));
 
@@ -49,16 +49,14 @@ class AuthControllerTest {
     }
 
     @Test
-    void registerShouldPersistUserRole() throws Exception {
-        String payload = "{\"email\":\"admin@example.com\",\"password\":\"StrongPass123!\",\"role\":\"ADMIN\"}";
-
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(payload))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.role").value("ADMIN"));
-
-        User saved = userRepository.findByEmail("admin@example.com").orElseThrow();
-        assert saved.getRole().equals("ADMIN");
+    void publicRequestsCannotCreateStaff() throws Exception {
+        for (String role : new String[]{"ADMIN", "faculty", " ADMIN "}) {
+            mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                        {"email":"staff@example.com","password":"StrongPass123!","role":"%s"}
+                        """.formatted(role)))
+                    .andExpect(status().isBadRequest());
+        }
+        assertFalse(userRepository.existsByEmail("staff@example.com"));
     }
 }

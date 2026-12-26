@@ -5,6 +5,9 @@ import java.time.LocalDateTime;
 public class StudentResponse {
 
     private Long id;
+    private boolean linked;
+    public boolean isLinked() { return linked; }
+    public void setLinked(boolean linked) { this.linked = linked; }
     private String name;
     private String email;
     private String rollNumber;

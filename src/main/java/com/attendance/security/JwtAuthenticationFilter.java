@@ -12,13 +12,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.List;
 import java.util.Map;
 
 @Component
@@ -26,10 +24,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
+    private final UserDetailsServiceImpl accounts;
     private final JwtUtil jwtUtil;
     private final ObjectMapper objectMapper;
 
-    public JwtAuthenticationFilter(JwtUtil jwtUtil, ObjectMapper objectMapper) {
+    public JwtAuthenticationFilter(JwtUtil jwtUtil, ObjectMapper objectMapper, UserDetailsServiceImpl accounts) {
+        this.accounts = accounts;
         this.jwtUtil = jwtUtil;
         this.objectMapper = objectMapper;
     }
@@ -51,15 +51,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         try {
             String email = jwtUtil.extractEmail(token);
-            String role  = jwtUtil.extractRole(token);
+            var account = accounts.loadUserByUsername(email);
+            if (!account.isEnabled()) {
+                sendErrorResponse(response, HttpStatus.UNAUTHORIZED, "Account disabled");
+                return;
+            }
 
             if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(
                                 email, null,
-                                List.of(new SimpleGrantedAuthority("ROLE_" + role)));
+                                account.getAuthorities());
                 SecurityContextHolder.getContext().setAuthentication(authentication);
-                log.debug("Authenticated user '{}' with role '{}'", email, role);
+                log.debug("Authenticated user {}", email);
             }
 
         } catch (ExpiredJwtException e) {

@@ -41,6 +41,16 @@ public class AttendanceController {
         return attendanceService.editAttendance(id, request);
     }
 
+    @GetMapping("/mine")
+    public List<AttendanceResponse> mine(java.security.Principal principal) {
+        return attendanceService.myAttendance(principal.getName());
+    }
+
+    @GetMapping("/mine/summary")
+    public List<AttendanceSummaryDto> mySummary(java.security.Principal principal) {
+        return attendanceService.mySummary(principal.getName());
+    }
+
     @GetMapping("/all")
     @Operation(summary = "Get all attendance records")
     public List<AttendanceResponse> getAll() {

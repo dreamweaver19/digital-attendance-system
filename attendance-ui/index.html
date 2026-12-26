@@ -75,19 +75,6 @@
                 </button>
               </div>
             </div>
-            <div class="field-group" id="roleFieldGroup" style="display:none">
-              <label for="authRole">Role</label>
-              <div class="input-wrapper select-wrapper">
-                <i data-lucide="shield" class="input-icon"></i>
-                <select id="authRole" name="role">
-                  <option value="ADMIN">Administrator</option>
-                  <option value="FACULTY">Faculty</option>
-                  <option value="STUDENT">Student</option>
-                </select>
-                <i data-lucide="chevron-down" class="select-chevron"></i>
-              </div>
-            </div>
-
             <div class="auth-error" id="authError" role="alert" style="display:none"></div>
 
             <button class="btn btn-primary btn-full" type="submit" id="authSubmit">
@@ -201,6 +188,7 @@
         <!-- DASHBOARD VIEW                                                -->
         <!-- =========================================================== -->
         <section class="view active" id="dashboardView" aria-label="Dashboard">
+          <p id="linkNotice" class="hidden" role="status">Ask an administrator to link your student account to your roster entry to see your attendance.</p>
           <!-- KPI Cards -->
           <div class="kpi-grid" id="kpiGrid">
             <article class="kpi-card" id="kpiStudents">

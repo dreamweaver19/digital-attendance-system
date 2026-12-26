@@ -26,16 +26,17 @@ class AuthControllerTests {
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"admin@example.com","password":"password123"}
+                                {"email":"signup@example.com","password":"password123"}
                                 """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.email").value("admin@example.com"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email").value("signup@example.com"))
+                .andExpect(jsonPath("$.role").value("STUDENT"))
                 .andExpect(jsonPath("$.password").doesNotExist());
     }
 
     @Test
     void protectedRoutesRequireAuthentication() throws Exception {
         mockMvc.perform(get("/api/admin/stats"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 }

@@ -32,6 +32,20 @@ attendance-ui/  Static frontend dashboard
 docs/           Analysis and architecture notes
 ```
 
+## Account access
+
+Public registration creates students only. A new deployment with no enabled administrator
+can provision one through the server environment. Set INITIAL_ADMIN_EMAIL to an unused
+login and INITIAL_ADMIN_PASSWORD to a random password of at least 16 characters. Change
+it after first login in Settings. Existing accounts are never promoted or reset on startup.
+Disable sample data in deployments with SQL_INIT_MODE=never.
+
+For personal attendance, register a student account, create the roster profile with the
+same email and verify the account holder independently. An administrator can then use
+Students → Link account. Unlinking or changing the roster email removes that access.
+Students see only their own records via GET /api/attendance/mine and /mine/summary.
+Administrators and faculty can mark attendance for a student, course and date.
+
 ## Environment Variables
 Copy `.env.example` into your environment manager or set these variables before running the backend:
 
@@ -70,7 +84,7 @@ On Windows PowerShell:
 ```
 
 ## Run The Frontend
-Open `attendance-ui/index.html` in a browser. The dashboard defaults to `http://localhost:8080` as the API base URL. You can change the API base URL from the Settings view.
+Open `attendance-ui/index.html` in a browser. The dashboard defaults to the deployed Render API. You can change the API base URL from the Settings view.
 
 ## API Overview
 - `POST /api/auth/register`
@@ -81,7 +95,7 @@ Open `attendance-ui/index.html` in a browser. The dashboard defaults to `http://
 - `POST /api/attendance/mark`
 - `GET /api/attendance/all`
 
-All routes except `/api/auth/**` require an `Authorization: Bearer <token>` header.
+All application API routes except login and registration require an `Authorization: Bearer <token>` header.
 
 ## Deployment Notes
 - Use PostgreSQL and set all environment variables explicitly.

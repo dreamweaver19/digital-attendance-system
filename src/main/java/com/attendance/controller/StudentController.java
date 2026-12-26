@@ -50,6 +50,12 @@ public class StudentController {
         return studentService.updateStudent(id, request);
     }
 
+    @PutMapping("/{id}/account")
+    @PreAuthorize("hasRole('ADMIN')")
+    public StudentResponse linkAccount(@PathVariable Long id, @RequestParam boolean linked) {
+        return studentService.linkAccount(id, linked);
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasRole('ADMIN')")

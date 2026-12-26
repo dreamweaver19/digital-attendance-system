@@ -9,6 +9,8 @@ public interface UserRepository extends JpaRepository<User,Long>{
 
 Optional<User> findByEmail(String email);
 
+boolean existsByRoleAndEnabledTrue(com.attendance.model.Role role);
+
 boolean existsByEmail(String email);
 
 }

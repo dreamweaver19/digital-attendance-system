@@ -1341,3 +1341,10 @@ tbody tr:hover { background: var(--c-surface-2); }
   .today-stats { flex-direction: column; }
   .today-stat { margin-right: 0; margin-bottom: 8px; }
 }
+
+/* The API enforces the corresponding permissions. */
+body[data-role="STUDENT"] :is([data-view="students"], #quickMarkBtn, #openMarkAttendanceBtn, #attendanceTableBody .table-actions),
+body:not([data-role="ADMIN"]) :is(#openAddCourseBtn, #coursesTableBody .table-actions, #studentsTableBody .btn-danger) {
+  display: none !important;
+}
+#linkNotice { color: var(--c-text-2); margin-bottom: 1rem; }

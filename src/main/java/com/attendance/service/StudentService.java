@@ -5,6 +5,8 @@ import com.attendance.dto.StudentResponse;
 import com.attendance.exception.BadRequestException;
 import com.attendance.exception.NotFoundException;
 import com.attendance.model.Student;
+import com.attendance.model.Role;
+import com.attendance.repository.UserRepository;
 import com.attendance.repository.StudentRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,7 +23,10 @@ public class StudentService {
 
     private final StudentRepository studentRepository;
 
-    public StudentService(StudentRepository studentRepository) {
+    private final UserRepository accounts;
+
+    public StudentService(StudentRepository studentRepository, UserRepository accounts) {
+        this.accounts = accounts;
         this.studentRepository = studentRepository;
     }
 
@@ -71,6 +76,7 @@ public class StudentService {
             throw new BadRequestException("A student with this email already exists");
         }
         student.setName(request.getName().trim());
+        if (!student.getEmail().equals(newEmail)) student.setLinkedUserId(null);
         student.setEmail(newEmail);
         student.setRollNumber(request.getRollNumber() != null ? request.getRollNumber().trim() : null);
         student.setDepartment(request.getDepartment());
@@ -80,6 +86,20 @@ public class StudentService {
         Student saved = studentRepository.save(student);
         log.info("Updated student: {} (id={})", saved.getName(), id);
         return toResponse(saved);
+    }
+
+    @Transactional
+    public StudentResponse linkAccount(Long id, boolean linked) {
+        Student student = getStudentEntityById(id);
+        if (linked) {
+            var account = accounts.findByEmail(student.getEmail())
+                    .filter(user -> user.isEnabled() && user.getRole() == Role.STUDENT)
+                    .orElseThrow(() -> new BadRequestException("No active student account for this email"));
+            student.setLinkedUserId(account.getId());
+        } else {
+            student.setLinkedUserId(null);
+        }
+        return toResponse(student);
     }
 
     @Transactional
@@ -111,6 +131,7 @@ public class StudentService {
     public StudentResponse toResponse(Student s) {
         StudentResponse r = new StudentResponse();
         r.setId(s.getId());
+        r.setLinked(s.getLinkedUserId() != null);
         r.setName(s.getName());
         r.setEmail(s.getEmail());
         r.setRollNumber(s.getRollNumber());

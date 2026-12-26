@@ -36,14 +36,20 @@ async function api(method, path, body = null) {
   const opts = { method, headers };
   if (body) opts.body = JSON.stringify(body);
 
+  const session = State.token;
   const res = await fetch(Config.apiBase + path, opts);
+  if (session !== State.token) throw new Error('Session changed');
 
-  if (res.status === 401) {
+  if (res.status === 401 && path === '/api/auth/login') {
+    throw new Error('Invalid email or password');
+  }
+  if (res.status === 401 && State.token) {
     logout();
     throw new Error('Session expired — please log in again');
   }
 
   const text = await res.text();
+  if (session !== State.token) throw new Error('Session changed');
   const data = text ? JSON.parse(text) : null;
 
   if (!res.ok) {
@@ -136,10 +142,9 @@ function initAuth() {
         b.setAttribute('aria-selected', b === btn);
       });
       document.getElementById('nameFieldGroup').style.display = authMode === 'register' ? '' : 'none';
-      document.getElementById('roleFieldGroup').style.display = authMode === 'register' ? '' : 'none';
       document.getElementById('authSubmitText').textContent = authMode === 'register' ? 'Create Account' : 'Sign In';
       document.getElementById('loginFormTitle').textContent = authMode === 'register' ? 'Create account' : 'Welcome back';
-      document.getElementById('loginFormSub').textContent  = authMode === 'register' ? 'Join your institution' : 'Sign in to your workspace';
+      document.getElementById('loginFormSub').textContent  = authMode === 'register' ? 'Register as a student' : 'Sign in to your workspace';
       document.getElementById('authError').style.display = 'none';
     });
   });
@@ -170,7 +175,6 @@ function initAuth() {
 
     if (authMode === 'register') {
       payload.name = document.getElementById('authName').value.trim();
-      payload.role = document.getElementById('authRole').value;
     }
 
     try {
@@ -203,18 +207,33 @@ function enterApp() {
   document.getElementById('accountEmail').textContent = State.user?.email || '—';
   document.getElementById('accountRole').textContent  = role;
 
-  // Hide admin-only nav if not admin
-  if (role !== 'ADMIN') {
-    document.querySelectorAll('[data-view="settings"]').forEach(el => {
-      el.parentElement && (el.style.opacity = '0.5');
-    });
+  document.body.dataset.role = role;
+  const personal = role === 'STUDENT';
+  for (const [id, title, subtitle] of [
+    ['kpiStudents', 'Present', 'Classes attended'],
+    ['kpiLow', 'Absent', 'Classes missed']
+  ]) {
+    const card = document.getElementById(id);
+    for (const [selector, label] of [['.kpi-label', title], ['.kpi-sub', subtitle]]) {
+      const node = card.querySelector(selector);
+      node.dataset.original ??= node.textContent;
+      node.textContent = personal ? label : node.dataset.original;
+    }
   }
-
-  loadDashboard();
+  document.getElementById('authForm').reset();
+  navigateTo('dashboard');
   lucide.createIcons();
 }
 
 function logout() {
+  for (const key of ['barChart', 'pieChart', 'donutChart']) {
+    State[key]?.destroy();
+    State[key] = null;
+  }
+  State.students = [];
+  State.courses = [];
+  State.attendance = [];
+  document.querySelectorAll('tbody, #activityFeed').forEach(node => node.replaceChildren());
   State.token = null;
   State.user  = null;
   localStorage.removeItem('token');
@@ -251,6 +270,7 @@ function navigateTo(view) {
   document.getElementById('topbarTitle').textContent   = title;
 
   // Load data
+  if (view === 'dashboard') loadDashboard();
   if (view === 'students')   loadStudents();
   if (view === 'attendance') loadAttendance();
   if (view === 'courses')    loadCourses();
@@ -264,19 +284,54 @@ function navigateTo(view) {
 // =========================================================
 // DASHBOARD
 // =========================================================
+function localDate() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+function attendancePath(summary = false) {
+  if (State.user?.role === 'STUDENT') return '/api/attendance/mine' + (summary ? '/summary' : '');
+  return '/api/attendance/' + (summary ? 'summary' : 'all');
+}
+
+function recordStats(records) {
+  const today = localDate();
+  const count = (status, daily = false) =>
+    records.filter(r => r.status === status && (!daily || r.date === today)).length;
+  const present = count('PRESENT');
+  return {
+    totalAttendanceRecords: records.length,
+    totalPresent: present, totalAbsent: count('ABSENT'), totalLate: count('LATE'),
+    presentToday: count('PRESENT', true), absentToday: count('ABSENT', true), lateToday: count('LATE', true),
+    overallAttendanceRate: records.length ? 100 * present / records.length : 0,
+  };
+}
+
 async function loadDashboard() {
+  const token = State.token;
+  const personal = State.user.role === 'STUDENT';
+  document.getElementById('linkNotice').classList.add('hidden');
+  document.getElementById('activityFeed').replaceChildren();
   document.getElementById('todayDate').textContent = new Date().toLocaleDateString('en-IN', {
     weekday: 'short', month: 'short', day: 'numeric'
   });
 
   try {
-    const stats = await api('GET', '/api/admin/dashboard');
-    animateNumber(document.getElementById('kpiStudentVal'), stats.totalStudents);
+    const [records, summary] = await Promise.all([
+      api('GET', attendancePath()), api('GET', attendancePath(true)),
+    ]);
+    if (token !== State.token) return;
+    const stats = recordStats(records);
+    const firstCount = personal ? stats.totalPresent : summary.length;
+    const lastCount = personal ? stats.totalAbsent : summary.filter(s => s.lowAttendance).length;
+    document.getElementById('linkNotice').classList.toggle('hidden', !personal || summary.length > 0);
+    renderActivityFeed(records);
+    animateNumber(document.getElementById('kpiStudentVal'), firstCount);
     animateNumber(document.getElementById('kpiRecordVal'), stats.totalAttendanceRecords);
 
     const rate = stats.overallAttendanceRate || 0;
     document.getElementById('kpiRateVal').textContent = rate.toFixed(1) + '%';
-    animateNumber(document.getElementById('kpiLowVal'), stats.lowAttendanceStudents);
+    animateNumber(document.getElementById('kpiLowVal'), lastCount);
 
     document.getElementById('todayPresent').textContent = stats.presentToday;
     document.getElementById('todayAbsent').textContent  = stats.absentToday;
@@ -287,18 +342,20 @@ async function loadDashboard() {
     document.getElementById('donutPct').textContent = pct + '%';
     renderDonut(stats.presentToday, stats.absentToday, stats.lateToday);
   } catch (e) {
-    console.warn('Dashboard stats unavailable:', e.message);
+    if (token === State.token) toast(e.message, 'error');
   }
 
-  loadActivityFeed();
+
 }
 
 function animateNumber(el, target) {
   if (!el) return;
+  const session = State.token;
   const start = 0;
   const duration = 800;
   const startTime = performance.now();
   function update(now) {
+    if (session !== State.token) return;
     const elapsed = now - startTime;
     const progress = Math.min(elapsed / duration, 1);
     const eased = 1 - Math.pow(1 - progress, 3); // ease-out-cubic
@@ -339,10 +396,10 @@ function renderDonut(present, absent, late) {
   });
 }
 
-async function loadActivityFeed() {
+function renderActivityFeed(records) {
   const feed = document.getElementById('activityFeed');
   try {
-    const records = await api('GET', '/api/attendance/all');
+
     const recent = records.slice(0, 12);
     if (!recent.length) {
       feed.innerHTML = '<p style="color:var(--c-text-3);font-size:0.85rem;padding:8px 0">No attendance records yet.</p>';
@@ -391,6 +448,9 @@ function renderStudentsTable(students) {
       <td>${escHtml(s.section || '—')}</td>
       <td>
         <div class="table-actions">
+          ${State.user.role === 'ADMIN' ? `<button class="btn btn-secondary btn-sm" onclick="linkStudent(${s.id})">
+            ${s.linked ? 'Unlink' : 'Link account'}
+          </button>` : ''}
           <button class="btn btn-secondary btn-sm" onclick="openEditStudent(${s.id})">
             <i data-lucide="pencil"></i>
           </button>
@@ -402,6 +462,20 @@ function renderStudentsTable(students) {
     </tr>
   `).join('');
   lucide.createIcons();
+}
+
+async function linkStudent(id) {
+  const student = State.students.find(s => s.id === id);
+  if (!student) return;
+  const action = student.linked ? 'Remove access for ' : 'Verify the student’s identity before granting attendance access to ';
+  if (!confirm(action + student.email + '?')) return;
+  try {
+    await api('PUT', '/api/students/' + id + '/account?linked=' + !student.linked);
+    await loadStudents();
+    toast(student.linked ? 'Account unlinked' : 'Account linked', 'success');
+  } catch (e) {
+    toast(e.message, 'error');
+  }
 }
 
 function openAddStudent() {
@@ -493,7 +567,7 @@ document.getElementById('studentSearch').addEventListener('input', debounce(func
 async function loadAttendance() {
   showLoading('attendanceTableBody', 6);
   try {
-    State.attendance = await api('GET', '/api/attendance/all');
+    State.attendance = await api('GET', attendancePath());
     renderAttendanceTable(State.attendance);
   } catch (e) {
     toast(e.message, 'error');
@@ -543,7 +617,7 @@ async function openMarkAttendanceModal() {
   document.getElementById('attendanceModalTitle').textContent = 'Mark Attendance';
   document.getElementById('attendanceModalSubmit').textContent = 'Mark';
   document.getElementById('attendanceModalForm').reset();
-  document.getElementById('mAttDate').value = new Date().toISOString().split('T')[0];
+  document.getElementById('mAttDate').value = localDate();
   document.getElementById('attendanceModalError').classList.add('hidden');
 
   await populateStudentSelect('mAttStudent');
@@ -766,8 +840,8 @@ async function loadAnalytics() {
   showLoading('summaryTableBody', 7);
   try {
     const [summary, stats] = await Promise.all([
-      api('GET', '/api/attendance/summary'),
-      api('GET', '/api/admin/dashboard').catch(() => null),
+      api('GET', attendancePath(true)),
+      api('GET', attendancePath()).then(recordStats),
     ]);
 
     renderSummaryTable(summary);
@@ -813,7 +887,7 @@ function renderBarChart(stats) {
       labels: ['Present', 'Absent', 'Late'],
       datasets: [{
         label: 'Total',
-        data: [stats.totalPresent, stats.totalAbsent, 0],
+        data: [stats.totalPresent, stats.totalAbsent, stats.totalLate],
         backgroundColor: ['rgba(34,197,94,0.6)', 'rgba(240,76,76,0.6)', 'rgba(245,158,11,0.6)'],
         borderColor:     ['#22c55e', '#f04c4c', '#f59e0b'],
         borderWidth: 1.5,
@@ -958,7 +1032,11 @@ function closeCmdPalette() {
 
 function renderCmdResults(query) {
   const q = query.toLowerCase();
-  const filtered = q ? cmdCommands.filter(c => c.label.toLowerCase().includes(q)) : cmdCommands;
+  const filtered = cmdCommands.filter(c => {
+    if (State.user?.role !== 'ADMIN' && c.label === 'Add Course') return false;
+    if (State.user?.role === 'STUDENT' && ['Go to Students', 'Add Student', 'Mark Attendance'].includes(c.label)) return false;
+    return c.label.toLowerCase().includes(q);
+  });
   const container = document.getElementById('cmdResults');
   container.innerHTML = filtered.map((c, i) => `
     <div class="cmd-item" data-index="${i}" data-label="${escHtml(c.label)}">

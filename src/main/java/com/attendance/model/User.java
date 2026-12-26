@@ -36,7 +36,7 @@ public class User {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false, length = 20)
-    private Role role = Role.ADMIN;
+    private Role role = Role.STUDENT;
 
     @Column(name = "enabled", nullable = false)
     private boolean enabled = true;

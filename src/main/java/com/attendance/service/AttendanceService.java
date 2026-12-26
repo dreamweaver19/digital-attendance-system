@@ -28,9 +28,27 @@ public class AttendanceService {
     private final AttendanceRepository attendanceRepository;
     private final StudentRepository studentRepository;
 
-    public AttendanceService(AttendanceRepository attendanceRepository, StudentRepository studentRepository) {
+    private final com.attendance.repository.UserRepository accounts;
+
+    public AttendanceService(AttendanceRepository attendanceRepository, StudentRepository studentRepository,
+                             com.attendance.repository.UserRepository accounts) {
+        this.accounts = accounts;
         this.attendanceRepository = attendanceRepository;
         this.studentRepository = studentRepository;
+    }
+
+    private java.util.Optional<Student> linkedStudent(String email) {
+        return accounts.findByEmail(email).flatMap(user -> studentRepository.findByLinkedUserId(user.getId()));
+    }
+
+    @Transactional(readOnly = true)
+    public List<AttendanceResponse> myAttendance(String email) {
+        return linkedStudent(email).map(student -> getAttendanceByStudent(student.getId())).orElseGet(List::of);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AttendanceSummaryDto> mySummary(String email) {
+        return linkedStudent(email).stream().map(this::buildSummary).toList();
     }
 
     @Transactional

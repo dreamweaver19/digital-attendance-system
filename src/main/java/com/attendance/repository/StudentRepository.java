@@ -33,4 +33,10 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
             ORDER BY s.name ASC
             """)
     List<Student> searchByNameOrEmailOrRollNumber(@Param("query") String query);
+
+    @org.springframework.data.jpa.repository.Query("""
+        select e from Student e where (lower(coalesce(e.name, '')) like lower(concat('%',:q,'%')) or lower(coalesce(e.email, '')) like lower(concat('%',:q,'%')) or lower(coalesce(e.rollNumber, '')) like lower(concat('%',:q,'%')) or lower(coalesce(e.department, '')) like lower(concat('%',:q,'%')))
+        order by e.name, e.id
+        """)
+    org.springframework.data.domain.Page<Student> browse(String q, org.springframework.data.domain.Pageable page);
 }

@@ -18,4 +18,10 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
     List<Course> findByActiveTrue();
 
     List<Course> findByDepartmentIgnoreCase(String department);
+
+    @org.springframework.data.jpa.repository.Query("""
+        select e from Course e where (lower(coalesce(e.name, '')) like lower(concat('%',:q,'%')) or lower(coalesce(e.code, '')) like lower(concat('%',:q,'%')) or lower(coalesce(e.department, '')) like lower(concat('%',:q,'%'))) and (:faculty = false or e.id in :ids)
+        order by e.name, e.id
+        """)
+    org.springframework.data.domain.Page<Course> browse(String q, boolean faculty, List<Long> ids, org.springframework.data.domain.Pageable page);
 }

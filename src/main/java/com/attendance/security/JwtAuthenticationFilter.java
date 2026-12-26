@@ -52,6 +52,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             String email = jwtUtil.extractEmail(token);
             var account = accounts.loadUserByUsername(email);
+            String issuedRole = jwtUtil.extractRole(token);
+            if (account.getAuthorities().stream().noneMatch(a -> a.getAuthority().equals("ROLE_" + issuedRole))) {
+                sendErrorResponse(response, HttpStatus.UNAUTHORIZED, "Permissions changed. Sign in again.");
+                return;
+            }
             if (!account.isEnabled()) {
                 sendErrorResponse(response, HttpStatus.UNAUTHORIZED, "Account disabled");
                 return;

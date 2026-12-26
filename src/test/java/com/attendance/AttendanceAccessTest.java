@@ -60,7 +60,11 @@ class AttendanceAccessTest {
         assertTrue(call("GET", "attendance/mine", student, null, 200).isEmpty());
         String link = "students/" + id + "/account?linked=";
         call("PUT", link + "true", student, null, 403);
+        assertEquals(0, call("GET", "reports/attendance", student, null, 200).get("total").asInt());
         call("PUT", link + "true", owner, null, 200);
+        em.flush();
+        assertEquals(1, call("GET", "reports/attendance", student, null, 200).get("total").asInt());
+        assertEquals(1, call("GET", "reports/summary", student, null, 200).get("total").asInt());
         assertEquals("PRESENT", call("GET", "attendance/mine", student, null, 200).get(0).get("status").asText());
         assertEquals(100.0, call("GET", "attendance/mine/summary", student, null, 200)
                 .get(0).get("attendancePercentage").asDouble());
@@ -107,5 +111,76 @@ class AttendanceAccessTest {
                 .get("attendancePercentage").asInt());
         call("DELETE", "students/" + student, null, null, 400);
         call("DELETE", "courses/" + course, null, null, 400);
+    }
+
+    @Autowired jakarta.persistence.EntityManager em;
+
+    @Test
+    void facultyScopeAppliesToWritesPagesAggregatesAndLegacyRoutes() throws Exception {
+        String admin = call("POST", "auth/login", null, """
+                {"email":"owner@example.com","password":"test-only-initial-password"}
+                """, 200).get("token").asText();
+        String credentials = """
+                {"name":"Demo Faculty","email":"faculty@example.com","password":"TestOnly123"}
+                """;
+        var signup = call("POST", "auth/register", null, credentials, 201);
+        String oldToken = signup.path("token").asText();
+        long id = call("POST", "students", admin, """
+                {"email":"learner@example.com","name":"Learner"}
+                """, 201).get("id").asLong();
+        long first = call("POST", "courses", admin, """
+                {"code":"BIO","name":"Biology","active":true}
+                """, 201).get("id").asLong();
+        long second = call("POST", "courses", admin, """
+                {"code":"MATH","name":"Mathematics","active":true}
+                """, 201).get("id").asLong();
+        String endpoint = "admin/courses/" + first + "/faculty";
+        String assignment = """
+                {"email":"faculty@example.com","promote":true}
+                """;
+        call("PUT", endpoint, oldToken, assignment, 403);
+        call("PUT", endpoint, admin, assignment.replace("true","false"), 400);
+        call("PUT", endpoint, admin, assignment, 204);
+        em.flush();
+        call("GET", "courses", oldToken, null, 401);
+        String teacher = call("POST", "auth/login", null, credentials, 200).get("token").asText();
+        assertEquals(1, call("GET", endpoint, admin, null, 200).size());
+        assertEquals(1, call("GET", "courses/page", teacher, null, 200).get("total").asInt());
+        assertEquals(1, call("GET", "students/page?q=learner", teacher, null, 200).get("total").asInt());
+        call("GET", "courses/" + second, teacher, null, 403);
+        String format = """
+                {"studentId":%d,"courseId":%d,"date":"2026-06-0%d","status":"%s"}
+                """;
+        String other = format.formatted(id, second, 1, "ABSENT");
+        long mark = call("POST", "attendance/mark", admin, other, 201).get("id").asLong();
+        call("POST", "attendance/mark", teacher, other, 403);
+        call("PUT", "attendance/" + mark, teacher, other, 403);
+        for (int day = 1; day <= 3; day++) {
+            call("POST", "attendance/mark", teacher, format.formatted(id, first, day, "PRESENT"), 201);
+        }
+        em.flush();
+        var page = call("GET", "reports/attendance?size=2&page=1", teacher, null, 200);
+        assertEquals(3, page.get("total").asInt());
+        assertEquals(1, page.get("items").size());
+        assertEquals("2026-06-01", page.at("/items/0/date").asText());
+        assertEquals(0, call("GET", "reports/attendance?status=ABSENT", teacher, null, 200).path("total").asInt());
+        assertEquals(1, call("GET", "reports/attendance?date=2026-06-02", teacher, null, 200).path("total").asInt());
+        assertEquals(4, call("GET", "reports/attendance", admin, null, 200).path("total").asInt());
+        assertEquals(0, call("GET", "reports/attendance?page=8", teacher, null, 200).get("items").size());
+        call("GET", "reports/attendance?size=101", teacher, null, 400);
+        call("GET", "reports/summary?page=-1", teacher, null, 400);
+        assertEquals(100, call("GET", "reports/overview?today=2026-06-01", teacher, null, 200)
+                .get("overallAttendanceRate").asInt());
+        assertEquals(75, call("GET", "reports/overview", admin, null, 200).get("overallAttendanceRate").asInt());
+        assertEquals(3, call("GET", "reports/summary", teacher, null, 200).at("/items/0/totalClasses").asInt());
+        assertEquals(3, call("GET", "attendance/summary", teacher, null, 200).at("/0/totalClasses").asInt());
+        assertEquals(3, call("GET", "attendance/all", teacher, null, 200).size());
+        assertEquals(1, call("GET", "attendance/date/2026-06-01", teacher, null, 200).size());
+        call("GET", "attendance/course/" + second, teacher, null, 403);
+        call("DELETE", endpoint + "/" + signup.get("id").asLong(), admin, null, 204);
+        em.flush();
+        assertEquals(0, call("GET", "reports/attendance", teacher, null, 200).get("total").asInt());
+        assertEquals(0, call("GET", "courses", teacher, null, 200).size());
+        call("POST", "attendance/mark", teacher, format.formatted(id, first, 4, "LATE"), 403);
     }
 }

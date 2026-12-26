@@ -25,7 +25,7 @@ public class StudentController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN', 'FACULTY')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Add a new student")
     public StudentResponse addStudent(@Valid @RequestBody StudentRequest request) {
         return studentService.addStudent(request);
@@ -44,7 +44,7 @@ public class StudentController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'FACULTY')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Update a student")
     public StudentResponse updateStudent(@PathVariable Long id, @Valid @RequestBody StudentRequest request) {
         return studentService.updateStudent(id, request);
@@ -73,7 +73,7 @@ public class StudentController {
     // Legacy aliases for frontend compatibility
     @PostMapping("/add")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN', 'FACULTY')")
+    @PreAuthorize("hasRole('ADMIN')")
     public StudentResponse addStudentLegacy(@Valid @RequestBody StudentRequest request) {
         return studentService.addStudent(request);
     }
@@ -81,5 +81,12 @@ public class StudentController {
     @GetMapping("/all")
     public List<StudentResponse> getStudentsLegacy() {
         return studentService.getStudents();
+    }
+
+    @GetMapping("/page")
+    public com.attendance.service.ReportService.Window<StudentResponse> browse(
+            @RequestParam(defaultValue="") String q, @RequestParam(defaultValue="0") int page,
+            @RequestParam(defaultValue="20") int size) {
+        return studentService.browse(q, page, size);
     }
 }

@@ -24,7 +24,10 @@ public class CourseService {
 
     private final AttendanceRepository attendance;
 
-    public CourseService(AttendanceRepository attendance, CourseRepository courseRepository) {
+    private final CourseAccess access;
+
+    public CourseService(AttendanceRepository attendance, CourseRepository courseRepository, CourseAccess access) {
+        this.access = access;
         this.attendance = attendance;
         this.courseRepository = courseRepository;
     }
@@ -49,16 +52,17 @@ public class CourseService {
 
     @Transactional(readOnly = true)
     public List<CourseResponse> getAllCourses() {
-        return courseRepository.findAll().stream().map(this::toResponse).toList();
+        return (access.faculty() ? courseRepository.findAllById(access.assignedIds()) : courseRepository.findAll()).stream().map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
     public List<CourseResponse> getActiveCourses() {
-        return courseRepository.findByActiveTrue().stream().map(this::toResponse).toList();
+        return getAllCourses().stream().filter(CourseResponse::isActive).toList();
     }
 
     @Transactional(readOnly = true)
     public CourseResponse getCourse(Long id) {
+        access.check(id);
         return courseRepository.findById(id)
                 .map(this::toResponse)
                 .orElseThrow(() -> new NotFoundException("Course not found with id: " + id));
@@ -106,5 +110,15 @@ public class CourseService {
         r.setActive(c.isActive());
         r.setCreatedAt(c.getCreatedAt());
         return r;
+    }
+
+    @Transactional(readOnly = true)
+    public ReportService.Window<CourseResponse> browse(String q, int page, int size) {
+        ReportService.validate(page, size);
+        boolean faculty = access.faculty();
+        var ids = faculty ? access.assignedIds() : List.of(0L);
+        if (ids.isEmpty()) return new ReportService.Window<>(List.of(), page, size, 0);
+        var result = courseRepository.browse(q.trim(), faculty, ids, org.springframework.data.domain.PageRequest.of(page, size));
+        return new ReportService.Window<>(result.stream().map(this::toResponse).toList(), page, size, result.getTotalElements());
     }
 }

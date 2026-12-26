@@ -49,6 +49,13 @@ public class User {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    @ManyToMany
+    @JoinTable(name = "faculty_courses", joinColumns = @JoinColumn(name = "user_id"),
+            inverseJoinColumns = @JoinColumn(name = "course_id"))
+    private java.util.Set<Course> courses = new java.util.HashSet<>();
+
+    public java.util.Set<Course> getCourses() { return courses; }
+
     public User() {}
 
     public Long getId() { return id; }

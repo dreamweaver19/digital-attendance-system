@@ -63,4 +63,11 @@ public class CourseController {
     public void deleteCourse(@PathVariable Long id) {
         courseService.deleteCourse(id);
     }
+
+    @GetMapping("/page")
+    public com.attendance.service.ReportService.Window<CourseResponse> browse(
+            @RequestParam(defaultValue="") String q, @RequestParam(defaultValue="0") int page,
+            @RequestParam(defaultValue="20") int size) {
+        return courseService.browse(q, page, size);
+    }
 }

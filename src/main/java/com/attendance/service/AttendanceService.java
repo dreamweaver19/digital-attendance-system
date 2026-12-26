@@ -17,6 +17,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import java.time.LocalDate;
 import java.util.Optional;
 import java.util.List;
@@ -31,9 +34,11 @@ public class AttendanceService {
 
     private final UserRepository accounts;
     private final CourseRepository courses;
+    private final CourseAccess access;
 
     public AttendanceService(AttendanceRepository attendanceRepository, StudentRepository studentRepository,
-                             UserRepository accounts, CourseRepository courses) {
+                             UserRepository accounts, CourseRepository courses, CourseAccess access) {
+        this.access = access;
         this.courses = courses;
         this.accounts = accounts;
         this.attendanceRepository = attendanceRepository;
@@ -51,12 +56,13 @@ public class AttendanceService {
 
     @Transactional(readOnly = true)
     public List<AttendanceSummaryDto> mySummary(String email) {
-        return linkedStudent(email).map(student -> attendanceRepository.summarize(student.getId()))
+        return linkedStudent(email).map(student -> summary(student.getId(), Pageable.unpaged()))
                 .orElseGet(List::of);
     }
 
     @Transactional
     public AttendanceResponse markAttendance(AttendanceRequest request) {
+        access.check(request.getCourseId());
         Student student = studentRepository.findById(request.getStudentId())
                 .orElseThrow(() -> new NotFoundException("Student not found with id: " + request.getStudentId()));
 
@@ -89,6 +95,7 @@ public class AttendanceService {
     public AttendanceResponse editAttendance(Long id, AttendanceRequest request) {
         Attendance attendance = attendanceRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Attendance record not found with id: " + id));
+        access.check(attendance.getCourseId());
         if (!attendance.getStudent().getId().equals(request.getStudentId())
                 || !attendance.getCourseId().equals(request.getCourseId())) {
             throw new BadRequestException("An existing mark cannot be reassigned to another student or course");
@@ -106,43 +113,59 @@ public class AttendanceService {
         return toResponse(saved);
     }
 
-    @Transactional(readOnly = true)
-    public List<AttendanceResponse> getAllAttendance() {
-        return attendanceRepository.findAllWithStudent().stream().map(this::toResponse).toList();
-    }
-
-    @Transactional(readOnly = true)
-    public List<AttendanceResponse> getAttendanceByStudent(Long studentId) {
-        if (!studentRepository.existsById(studentId)) {
-            throw new NotFoundException("Student not found with id: " + studentId);
+    private List<AttendanceResponse> history(Specification<Attendance> filter) {
+        if (access.faculty()) {
+            var ids = access.assignedIds();
+            if (ids.isEmpty()) return List.of();
+            filter = filter.and((a, q, cb) -> a.get("courseId").in(ids));
         }
-        return attendanceRepository.findByStudentIdOrderByDateDesc(studentId).stream().map(this::toResponse).toList();
-    }
-
-    @Transactional(readOnly = true)
-    public List<AttendanceResponse> getAttendanceByDate(LocalDate date) {
-        return attendanceRepository.findByDateWithStudent(date).stream().map(this::toResponse).toList();
-    }
-
-    @Transactional(readOnly = true)
-    public List<AttendanceResponse> getAttendanceByCourse(Long courseId) {
-        return attendanceRepository.findByCourseIdOrderByDateDesc(courseId).stream().map(this::toResponse).toList();
-    }
-
-    @Transactional(readOnly = true)
-    public List<AttendanceResponse> getAttendanceByStudentAndDateRange(Long studentId, LocalDate from, LocalDate to) {
-        return attendanceRepository.findByStudentIdAndDateBetweenOrderByDateDesc(studentId, from, to)
+        return attendanceRepository.findAll(filter, Sort.by("date", "id").descending())
                 .stream().map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
+    public List<AttendanceResponse> getAllAttendance() {
+        return history((a, q, cb) -> cb.conjunction());
+    }
+
+    @Transactional(readOnly = true)
+    public List<AttendanceResponse> getAttendanceByStudent(Long studentId) {
+        if (!studentRepository.existsById(studentId)) throw new NotFoundException("Student not found");
+        return history((a, q, cb) -> cb.equal(a.get("student").get("id"), studentId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<AttendanceResponse> getAttendanceByDate(LocalDate date) {
+        return history((a, q, cb) -> cb.equal(a.get("date"), date));
+    }
+
+    @Transactional(readOnly = true)
+    public List<AttendanceResponse> getAttendanceByCourse(Long courseId) {
+        access.check(courseId);
+        return history((a, q, cb) -> cb.equal(a.get("courseId"), courseId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<AttendanceResponse> getAttendanceByStudentAndDateRange(Long studentId, LocalDate from, LocalDate to) {
+        return history((a, q, cb) -> cb.and(cb.equal(a.get("student").get("id"), studentId),
+                cb.between(a.get("date"), from, to)));
+    }
+
+    public List<AttendanceSummaryDto> summary(Long studentId, Pageable page) {
+        boolean restricted = access.faculty();
+        var ids = restricted ? access.assignedIds() : List.of(0L);
+        if (ids.isEmpty()) return List.of();
+        return attendanceRepository.summarize(studentId, restricted, ids, page);
+    }
+
+    @Transactional(readOnly = true)
     public List<AttendanceSummaryDto> getAttendanceSummary() {
-        return attendanceRepository.summarize(null);
+        return summary(null, Pageable.unpaged());
     }
 
     @Transactional(readOnly = true)
     public AttendanceSummaryDto getStudentAttendanceSummary(Long studentId) {
-        return attendanceRepository.summarize(studentId).stream().findFirst()
+        return summary(studentId, Pageable.unpaged()).stream().findFirst()
                 .orElseThrow(() -> new NotFoundException("Student not found with id: " + studentId));
     }
 

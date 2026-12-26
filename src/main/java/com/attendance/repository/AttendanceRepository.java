@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * Repository for attendance records with optimized query methods.
  */
-public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
+public interface AttendanceRepository extends JpaRepository<Attendance, Long>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<Attendance> {
 
     List<Attendance> findByStudentIdOrderByDateDesc(Long studentId);
 
@@ -42,10 +42,12 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
                 sum(case when a.status = com.attendance.model.AttendanceStatus.EXCUSED then 1 else 0 end))
             from Student s left join Attendance a on a.student.id = s.id
             where s.id = coalesce(:studentId, s.id)
+              and (:restricted = false or a.courseId in :courses)
             group by s.id, s.name, s.email
             order by s.name, s.id
             """)
-    List<AttendanceSummaryDto> summarize(@Param("studentId") Long studentId);
+    List<AttendanceSummaryDto> summarize(@Param("studentId") Long studentId, @Param("restricted") boolean restricted,
+                                         @Param("courses") List<Long> courses, org.springframework.data.domain.Pageable page);
 
     @Query("""
             select count(s) from Student s where s.id in (

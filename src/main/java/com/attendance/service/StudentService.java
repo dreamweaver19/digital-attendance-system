@@ -149,4 +149,11 @@ public class StudentService {
         r.setCreatedAt(s.getCreatedAt());
         return r;
     }
+
+    @Transactional(readOnly = true)
+    public ReportService.Window<StudentResponse> browse(String q, int page, int size) {
+        ReportService.validate(page, size);
+        var result = studentRepository.browse(q.trim(), org.springframework.data.domain.PageRequest.of(page, size));
+        return new ReportService.Window<>(result.stream().map(this::toResponse).toList(), page, size, result.getTotalElements());
+    }
 }

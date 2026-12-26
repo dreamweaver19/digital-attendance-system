@@ -58,7 +58,7 @@ public class AuthService {
         user.setEnabled(true);
 
         User saved = userRepository.save(user);
-        log.info("Registered new user: {} with role: {}", email, role);
+        log.info("Registered user id={} role={}", saved.getId(), role);
         return toAuthResponse(saved, jwtUtil.generateToken(saved.getEmail(), saved.getRole().name()));
     }
 
@@ -74,7 +74,7 @@ public class AuthService {
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             throw new BadCredentialsException("Invalid email or password");
         }
-        log.info("User logged in: {}", email);
+        log.info("User logged in id={}", user.getId());
         return toAuthResponse(user, jwtUtil.generateToken(user.getEmail(), user.getRole().name()));
     }
 
@@ -96,7 +96,7 @@ public class AuthService {
         }
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
-        log.info("Password changed for user: {}", email);
+        log.info("Password changed for user id={}", user.getId());
     }
 
     @Transactional(readOnly = true)

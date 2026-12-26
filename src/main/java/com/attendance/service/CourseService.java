@@ -3,6 +3,7 @@ package com.attendance.service;
 import com.attendance.dto.CourseRequest;
 import com.attendance.dto.CourseResponse;
 import com.attendance.exception.BadRequestException;
+import com.attendance.repository.AttendanceRepository;
 import com.attendance.exception.NotFoundException;
 import com.attendance.model.Course;
 import com.attendance.repository.CourseRepository;
@@ -21,7 +22,10 @@ public class CourseService {
 
     private final CourseRepository courseRepository;
 
-    public CourseService(CourseRepository courseRepository) {
+    private final AttendanceRepository attendance;
+
+    public CourseService(AttendanceRepository attendance, CourseRepository courseRepository) {
+        this.attendance = attendance;
         this.courseRepository = courseRepository;
     }
 
@@ -83,6 +87,9 @@ public class CourseService {
     public void deleteCourse(Long id) {
         if (!courseRepository.existsById(id)) {
             throw new NotFoundException("Course not found with id: " + id);
+        }
+        if (attendance.existsByCourseId(id)) {
+            throw new BadRequestException("Cannot delete a course with attendance history");
         }
         courseRepository.deleteById(id);
         log.info("Deleted course id={}", id);

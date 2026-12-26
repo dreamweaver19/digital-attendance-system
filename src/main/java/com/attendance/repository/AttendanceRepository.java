@@ -1,5 +1,6 @@
 package com.attendance.repository;
 
+import com.attendance.dto.AttendanceSummaryDto;
 import com.attendance.model.Attendance;
 import com.attendance.model.AttendanceStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -27,13 +28,36 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
 
     long countByStatus(AttendanceStatus status);
 
-    long countByStudentIdAndStatus(Long studentId, AttendanceStatus status);
+    boolean existsByCourseId(Long courseId);
+
+    boolean existsByStudentId(Long studentId);
+
+    // Keep students with no marks. Count the joined ID, not the outer row.
+    @Query("""
+            select new com.attendance.dto.AttendanceSummaryDto(
+                s.id, s.name, s.email, count(a.id),
+                sum(case when a.status = com.attendance.model.AttendanceStatus.PRESENT then 1 else 0 end),
+                sum(case when a.status = com.attendance.model.AttendanceStatus.ABSENT then 1 else 0 end),
+                sum(case when a.status = com.attendance.model.AttendanceStatus.LATE then 1 else 0 end),
+                sum(case when a.status = com.attendance.model.AttendanceStatus.EXCUSED then 1 else 0 end))
+            from Student s left join Attendance a on a.student.id = s.id
+            where s.id = coalesce(:studentId, s.id)
+            group by s.id, s.name, s.email
+            order by s.name, s.id
+            """)
+    List<AttendanceSummaryDto> summarize(@Param("studentId") Long studentId);
+
+    @Query("""
+            select count(s) from Student s where s.id in (
+                select a.student.id from Attendance a group by a.student.id
+                having sum(case when a.status = com.attendance.model.AttendanceStatus.PRESENT
+                                then 1 else 0 end) * 4 < count(a.id) * 3)
+            """)
+    long countBelowThreshold();
 
     long countByDate(LocalDate date);
 
     long countByDateAndStatus(LocalDate date, AttendanceStatus status);
-
-    long countByStudentId(Long studentId);
 
     boolean existsByStudentIdAndCourseIdAndDate(Long studentId, Long courseId, LocalDate date);
 

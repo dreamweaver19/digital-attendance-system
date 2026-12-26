@@ -11,6 +11,8 @@ import java.time.LocalDateTime;
 @Entity
 @Table(
     name = "attendance",
+    uniqueConstraints = @UniqueConstraint(name = "uk_attendance_session",
+            columnNames = {"student_id", "course_id", "date"}),
     indexes = {
         @Index(name = "idx_attendance_student_id", columnList = "student_id"),
         @Index(name = "idx_attendance_date", columnList = "date"),
@@ -34,6 +36,11 @@ public class Attendance {
     @NotNull(message = "Course ID is required")
     @Column(name = "course_id", nullable = false)
     private Long courseId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "course_id", insertable = false, updatable = false,
+            foreignKey = @ForeignKey(name = "fk_attendance_course"))
+    private Course course;
 
     @NotNull(message = "Date is required")
     @Column(name = "date", nullable = false)

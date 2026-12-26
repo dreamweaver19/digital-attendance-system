@@ -46,12 +46,7 @@ public class DashboardService {
         double overallRate = totalRecords > 0
                 ? Math.round(((double) totalPresent / totalRecords) * 10000.0) / 100.0 : 0.0;
 
-        long lowAttendance = studentRepository.findAll().stream()
-                .filter(s -> {
-                    long total   = attendanceRepository.countByStudentId(s.getId());
-                    long present = attendanceRepository.countByStudentIdAndStatus(s.getId(), AttendanceStatus.PRESENT);
-                    return total > 0 && ((double) present / total) < 0.75;
-                }).count();
+        long lowAttendance = attendanceRepository.countBelowThreshold();
 
         DashboardStatsDto dto = new DashboardStatsDto();
         dto.setTotalStudents(totalStudents);

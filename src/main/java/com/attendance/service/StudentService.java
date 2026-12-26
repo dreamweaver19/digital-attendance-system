@@ -3,6 +3,7 @@ package com.attendance.service;
 import com.attendance.dto.StudentRequest;
 import com.attendance.dto.StudentResponse;
 import com.attendance.exception.BadRequestException;
+import com.attendance.repository.AttendanceRepository;
 import com.attendance.exception.NotFoundException;
 import com.attendance.model.Student;
 import com.attendance.model.Role;
@@ -25,8 +26,11 @@ public class StudentService {
 
     private final UserRepository accounts;
 
-    public StudentService(StudentRepository studentRepository, UserRepository accounts) {
+    private final AttendanceRepository attendance;
+
+    public StudentService(AttendanceRepository attendance, StudentRepository studentRepository, UserRepository accounts) {
         this.accounts = accounts;
+        this.attendance = attendance;
         this.studentRepository = studentRepository;
     }
 
@@ -51,7 +55,7 @@ public class StudentService {
         student.setPhone(request.getPhone());
 
         Student saved = studentRepository.save(student);
-        log.info("Added student: {} ({})", saved.getName(), saved.getEmail());
+        log.info("Added student id={}", saved.getId());
         return toResponse(saved);
     }
 
@@ -84,7 +88,7 @@ public class StudentService {
         student.setSection(request.getSection());
         student.setPhone(request.getPhone());
         Student saved = studentRepository.save(student);
-        log.info("Updated student: {} (id={})", saved.getName(), id);
+        log.info("Updated student id={}", id);
         return toResponse(saved);
     }
 
@@ -106,6 +110,9 @@ public class StudentService {
     public void deleteStudent(Long id) {
         if (!studentRepository.existsById(id)) {
             throw new NotFoundException("Student not found with id: " + id);
+        }
+        if (attendance.existsByStudentId(id)) {
+            throw new BadRequestException("Cannot delete a student with attendance history");
         }
         studentRepository.deleteById(id);
         log.info("Deleted student id={}", id);

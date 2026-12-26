@@ -3,8 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%236454de%27/%3E%3Cpath d=%27M7 16l6 6 12-13%27 fill=%27none%27 stroke=%27white%27 stroke-width=%273%27/%3E%3C/svg%3E" />
     <title>AttendIQ — Digital Attendance Management</title>
-    <meta name="description" content="Premium enterprise attendance management system. Track students, mark attendance, and review analytics from a unified admin console." />
+    <meta name="description" content="AttendIQ attendance dashboard. Track students, mark attendance, and review analytics from a unified admin console." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -28,11 +29,11 @@
             <span class="brand-name">AttendIQ</span>
           </div>
           <h1 class="hero-headline">Attendance<br/>Intelligence<br/>Platform</h1>
-          <p class="hero-sub">Track, analyze, and optimize student attendance at scale — built for modern institutions.</p>
+          <p class="hero-sub">Record attendance by course, spot students below 75% and export filtered reports.</p>
           <div class="hero-stats">
-            <div class="hero-stat"><span class="hero-stat-num">99.9%</span><span>Uptime</span></div>
+            <div class="hero-stat"><span class="hero-stat-num">4 statuses</span><span>Per class</span></div>
             <div class="hero-stat"><span class="hero-stat-num">3 Roles</span><span>Admin · Faculty · Student</span></div>
-            <div class="hero-stat"><span class="hero-stat-num">Real-time</span><span>Analytics</span></div>
+            <div class="hero-stat"><span class="hero-stat-num">CSV</span><span>Report export</span></div>
           </div>
         </div>
         <div class="login-hero-glow"></div>
@@ -82,6 +83,9 @@
               <span class="btn-spinner hidden" id="authSpinner"><i data-lucide="loader-2" class="spin"></i></span>
             </button>
           </form>
+          <a href="?demo=1" class="btn btn-secondary btn-full demo-open">
+            <i data-lucide="play"></i> Explore the demo
+          </a>
         </div>
       </div>
     </div>
@@ -128,7 +132,7 @@
             <span>Analytics</span>
           </button>
 
-          <div class="nav-section-label" style="margin-top:1rem">System</div>
+          <div class="nav-section-label" style="margin-top:1rem" id="systemLabel">System</div>
           <button class="nav-item" data-view="settings" type="button">
             <i data-lucide="settings"></i>
             <span>Settings</span>
@@ -160,6 +164,10 @@
       <!-- Main content -->
       <div class="main-content">
 
+        <div class="demo-banner" hidden id="demoBanner">
+          <span>Read-only demo · Sample data</span>
+          <a href="./">Exit demo</a>
+        </div>
         <!-- Topbar -->
         <header class="topbar">
           <div class="topbar-left">
@@ -257,6 +265,13 @@
                     <span class="today-stat-label">Late</span>
                   </div>
                 </div>
+                <div class="today-stat">
+                  <i data-lucide="calendar-minus"></i>
+                  <div>
+                    <span class="today-stat-num" id="todayExcused">—</span>
+                    <span class="today-stat-label">Excused</span>
+                  </div>
+                </div>
               </div>
               <!-- Donut chart -->
               <div class="donut-wrap">
@@ -348,6 +363,9 @@
                 </div>
               </div>
             </div>
+            <button class="btn btn-secondary" id="exportCsv" disabled>
+              <i data-lucide="download"></i> Export CSV
+            </button>
             <button class="btn btn-primary" id="openMarkAttendanceBtn">
               <i data-lucide="calendar-plus"></i>
               Mark Attendance
@@ -451,6 +469,7 @@
                     <th>Present</th>
                     <th>Absent</th>
                     <th>Late</th>
+                    <th>Excused</th>
                     <th>Percentage</th>
                     <th>Status</th>
                   </tr>
@@ -669,7 +688,7 @@
               <label for="mAttRemarks">Remarks</label>
               <div class="input-wrapper">
                 <i data-lucide="message-square" class="input-icon"></i>
-                <input id="mAttRemarks" type="text" placeholder="Optional notes…" />
+                <input maxlength="255" id="mAttRemarks" type="text" placeholder="Optional notes…" />
               </div>
             </div>
           </div>
@@ -784,6 +803,7 @@
       <div class="cmd-results" id="cmdResults"></div>
     </div>
 
+    <script src="./reports.js"></script>
     <script src="./app.js"></script>
   </body>
 </html>

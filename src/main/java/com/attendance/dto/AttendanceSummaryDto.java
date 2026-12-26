@@ -15,6 +15,20 @@ public class AttendanceSummaryDto {
 
     public AttendanceSummaryDto() {}
 
+    public AttendanceSummaryDto(Long id, String name, String email, long total, long present,
+                                long absent, long late, long excused) {
+        studentId = id;
+        studentName = name;
+        studentEmail = email;
+        totalClasses = total;
+        presentCount = present;
+        absentCount = absent;
+        lateCount = late;
+        excusedCount = excused;
+        attendancePercentage = total == 0 ? 0 : Math.round(present * 10000.0 / total) / 100.0;
+        lowAttendance = total > 0 && present * 4 < total * 3;
+    }
+
     public Long getStudentId() { return studentId; }
     public void setStudentId(Long studentId) { this.studentId = studentId; }
 

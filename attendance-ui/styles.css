@@ -15,7 +15,7 @@
   --c-border-2:    rgba(255,255,255,0.12);
   --c-text:        #e8e8f0;
   --c-text-2:      #9090a8;
-  --c-text-3:      #606078;
+  --c-text-3:      #9090a8;
   --c-accent:      #7c6aff;
   --c-accent-2:    #9b8dff;
   --c-accent-glow: rgba(124,106,255,0.25);
@@ -50,7 +50,7 @@
   --c-border-2:    rgba(0,0,0,0.15);
   --c-text:        #12121f;
   --c-text-2:      #50506a;
-  --c-text-3:      #909090;
+  --c-text-3:      #626275;
   --c-accent-glow: rgba(124,106,255,0.15);
 }
 
@@ -1348,3 +1348,21 @@ body:not([data-role="ADMIN"]) :is(#openAddCourseBtn, #coursesTableBody .table-ac
   display: none !important;
 }
 #linkNotice { color: var(--c-text-2); margin-bottom: 1rem; }
+
+.demo-open { margin-top: 1rem; text-decoration: none; }
+.demo-banner:not([hidden]) {
+  display: flex; align-items: center; justify-content: space-between;
+  background: #123f42; color: #e6fffb; padding: 10px 20px; font-size: .84rem;
+}
+.demo-banner a { color: #92ffeb; font-weight: 600; }
+body[data-role="DEMO"] :is(.table-actions, #openAddStudentBtn, #openMarkAttendanceBtn,
+  #quickMarkBtn, #systemLabel, [data-view="settings"], .table-panel th:last-child, .table-panel td:last-child:not([colspan])) {
+  display: none !important;
+}
+#attendanceView :is(.view-toolbar, .filter-group) { flex-wrap: wrap; }
+#attendanceView .toolbar-left { flex-basis: 300px; }
+#attendanceView .input-wrapper { min-width: 0; }
+
+.today-stats { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+.today-stats .today-stat { margin: 0; }
+@media (max-width: 400px) { .today-stats { grid-template-columns: 1fr; } }

@@ -1,106 +1,79 @@
-# Digital Attendance Management System
+# AttendIQ — Digital Attendance System
 
-A full-stack attendance management application with a secured Spring Boot API and a modern responsive admin dashboard.
+[Explore the demo](https://attendiq-dreamweaver19.onrender.com/?demo=1) · [Sign in](https://attendiq-dreamweaver19.onrender.com/) · [API reference](https://digital-attendance-system-597m.onrender.com/swagger-ui.html) · [Engineering notes](docs/analysis-report.md)
 
-## Features
-- JWT authentication with register/login.
-- BCrypt password hashing with legacy plaintext-password upgrade on successful login.
-- Protected student, attendance, and admin API routes.
-- Student roster management with duplicate email validation.
-- Attendance marking with status validation.
-- Dashboard statistics, recent activity, search, status filtering, empty states, toast messages, compact table mode, and light/dark mode.
-- Environment-backed database, CORS, server, and JWT configuration.
-- H2-backed automated tests for reliable local and CI runs.
+AttendIQ helps faculty record attendance by course and identify students below 75%. Students see their own records after an administrator verifies and links their account.
 
-## Tech Stack
-- Backend: Java 17, Spring Boot 3.3.2, Spring Web, Spring Security, Spring Data JPA, Bean Validation.
-- Database: PostgreSQL for app runtime, H2 for tests.
-- Frontend: Dependency-free HTML, CSS, and JavaScript in `attendance-ui`.
+**Try it in a minute.** Open the read-only demo, choose **Attendance → Absent**, and export the 15 matching rows. Open **Analytics** to compare the four statuses and find two students below the threshold. The demo generates 120 fictional records across 12 students and three courses in your browser. It requires no login or API connection.
 
-## Project Structure
-```text
-src/main/java/com/attendance
-  config/       CORS and application configuration
-  controller/   REST API controllers
-  dto/          API request and response models
-  exception/    Structured API error handling
-  model/        JPA entities
-  repository/   Spring Data repositories
-  security/     JWT and Spring Security configuration
-  service/      Business logic
-attendance-ui/  Static frontend dashboard
-docs/           Analysis and architecture notes
+## How it works
+
+```mermaid
+flowchart LR
+    UI[HTML, CSS and JavaScript] -->|Bearer token| API[Spring Boot REST API]
+    API --> Auth[Spring Security and BCrypt]
+    API --> S[Transactional services]
+    S --> JPA[Spring Data JPA]
+    JPA --> DB[(PostgreSQL)]
+    UI -->|Demo only| D[Local sample data]
 ```
 
-## Account access
+| Role | Access |
+| --- | --- |
+| Student | View linked attendance, personal analytics and filtered exports |
+| Faculty | Manage student profiles, mark and edit attendance, read reports |
+| Administrator | Manage courses, link accounts, manage users and access staff reports |
 
-Public registration creates students only. A new deployment with no enabled administrator
-can provision one through the server environment. Set INITIAL_ADMIN_EMAIL to an unused
-login and INITIAL_ADMIN_PASSWORD to a random password of at least 16 characters. Change
-it after first login in Settings. Existing accounts are never promoted or reset on startup.
-Disable sample data in deployments with SQL_INIT_MODE=never.
+Public registration creates student accounts only. Staff access must be provisioned by an operator. Administrators should verify identity independently before using **Students → Link account** with a matching email. Email changes remove the link.
 
-For personal attendance, register a student account, create the roster profile with the
-same email and verify the account holder independently. An administrator can then use
-Students → Link account. Unlinking or changing the roster email removes that access.
-Students see only their own records via GET /api/attendance/mine and /mine/summary.
-Administrators and faculty can mark attendance for a student, course and date.
+### Engineering highlights
 
-## Environment Variables
-Copy `.env.example` into your environment manager or set these variables before running the backend:
+- **Report queries.** A grouped left join keeps students with zero records in the report. For 50 students and 196 marks, the summary service went from **251 prepared SQL statements to 1** in an H2 integration test. [See the test](src/test/java/com/attendance/ReportQueryTest.java).
+- **Data integrity.** A database constraint enforces one mark per student, course and date. The API also checks for inactive courses, conflicting edits and deletions that would orphan records.
+- **Reporting.** Date and status filters apply to the table and CSV export. The attendance rate counts Present divided by all recorded sessions. Late and Excused have separate counts. Students without records do not trigger a low-attendance warning.
 
-```text
-DATABASE_URL=jdbc:postgresql://localhost:5432/attendance_db
-DATABASE_USERNAME=postgres
-DATABASE_PASSWORD=change-me
-JWT_SECRET=replace-with-at-least-32-characters
-JWT_EXPIRATION_MS=86400000
-CORS_ALLOWED_ORIGINS=http://localhost:5173,http://localhost:3000
-SERVER_PORT=8080
+## Local development
+
+Use JDK 17 and Python 3. The Maven wrapper downloads Maven on first use. Run the API from the repository root in a terminal.
+
+```sh
+export JWT_SECRET="$(openssl rand -hex 32)"
+export INITIAL_ADMIN_EMAIL=owner@example.com
+export INITIAL_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+sh mvnw spring-boot:run
 ```
 
-`JWT_SECRET` must be at least 32 characters for HS256 signing.
-
-## Run The Backend
-```bash
-./mvnw spring-boot:run
-```
-
-On Windows PowerShell:
+On Windows with PowerShell 7.2 or newer use the following commands.
 
 ```powershell
+$env:JWT_SECRET = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$env:INITIAL_ADMIN_EMAIL = 'owner@example.com'
+$env:INITIAL_ADMIN_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24))
 .\mvnw.cmd spring-boot:run
 ```
 
-## Run Tests
-```bash
-./mvnw test
+For local admin access, save the generated initial password privately before starting the server or supply your own random value of at least 16 characters. The initializer only creates a new account when there is no enabled administrator and the email is unused. Change the password in Settings after signing in.
+
+Start the dashboard in a second terminal.
+
+```sh
+python -m http.server 5173 --directory attendance-ui
 ```
 
-On Windows PowerShell:
+Open [localhost:5173](http://localhost:5173) and [local Swagger UI](http://localhost:8080/swagger-ui.html). The dashboard defaults to localhost:8080 on local hosts. Open [the sample dashboard](http://localhost:5173/?demo=1) to try the UI without starting Java.
 
-```powershell
-.\mvnw.cmd test
+H2 data disappears when the local API stops. For PostgreSQL, set the environment variables listed in [.env.example](.env.example) through your shell or host. Spring does not automatically load that file. Keep SQL_INIT_MODE set to never on persistent databases. CORS_ALLOWED_ORIGINS takes a comma-separated list of exact browser origins.
+
+## Verification
+
+```sh
+sh mvnw -B verify
+node --check attendance-ui/app.js
+node --test tests/reports.test.js
 ```
 
-## Run The Frontend
-Open `attendance-ui/index.html` in a browser. The dashboard defaults to the deployed Render API. You can change the API base URL from the Settings view.
+Use Node.js 22 or later for the reporting tests. The Java tests cover authentication, access boundaries, enrollment linking, attendance integrity, CORS and query counts. JavaScript tests cover data reconciliation, the read-only demo and CSV formatting.
 
-## API Overview
-- `POST /api/auth/register`
-- `POST /api/auth/login`
-- `GET /api/admin/stats`
-- `POST /api/student/add`
-- `GET /api/student/all`
-- `POST /api/attendance/mark`
-- `GET /api/attendance/all`
+## Deployment
 
-All application API routes except login and registration require an `Authorization: Bearer <token>` header.
-
-## Deployment Notes
-- Use PostgreSQL and set all environment variables explicitly.
-- Use a strong unique `JWT_SECRET`.
-- Restrict `CORS_ALLOWED_ORIGINS` to production frontend domains.
-- Replace `spring.jpa.hibernate.ddl-auto=update` with database migrations before production data grows.
-- Serve `attendance-ui` from a static host or behind the same reverse proxy as the API.
-
+Render serves the static files from `attendance-ui/` and builds the Spring Boot service from the root Dockerfile. The API connects to PostgreSQL using JDBC. The hosted API may take time to wake up. The read-only demo remains independent of the database.

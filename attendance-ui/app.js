@@ -9,12 +9,14 @@
 // CONFIG & STATE
 // =========================================================
 const Config = {
-  apiBase: localStorage.getItem('apiBase') || 'https://digital-attendance-system-597m.onrender.com',
+  apiBase: localStorage.getItem('apiBase') || (['localhost', '127.0.0.1'].includes(location.hostname)
+    ? 'http://localhost:8080' : 'https://digital-attendance-system-597m.onrender.com'),
 };
 
+const demo = new URLSearchParams(location.search).get('demo') === '1' ? sampleData(localDate()) : null;
 const State = {
-  token:   localStorage.getItem('token') || null,
-  user:    JSON.parse(localStorage.getItem('user') || 'null'),
+  token:   demo ? null : localStorage.getItem('token') || null,
+  user:    demo ? {name: 'Sample workspace', role: 'DEMO'} : JSON.parse(localStorage.getItem('user') || 'null'),
   students:[],
   courses: [],
   attendance: [],
@@ -30,6 +32,7 @@ const State = {
 // API HELPER
 // =========================================================
 async function api(method, path, body = null) {
+  if (demo) return demo(method, path);
   const headers = { 'Content-Type': 'application/json' };
   if (State.token) headers['Authorization'] = 'Bearer ' + State.token;
 
@@ -53,7 +56,7 @@ async function api(method, path, body = null) {
   const data = text ? JSON.parse(text) : null;
 
   if (!res.ok) {
-    const msg = data?.message || data?.error || `HTTP ${res.status}`;
+    const msg = Object.values(data?.fieldErrors || {})[0] || data?.message || data?.error || `HTTP ${res.status}`;
     throw new Error(msg);
   }
 
@@ -226,6 +229,7 @@ function enterApp() {
 }
 
 function logout() {
+  if (demo) return location.replace('./');
   for (const key of ['barChart', 'pieChart', 'donutChart']) {
     State[key]?.destroy();
     State[key] = null;
@@ -301,8 +305,8 @@ function recordStats(records) {
   const present = count('PRESENT');
   return {
     totalAttendanceRecords: records.length,
-    totalPresent: present, totalAbsent: count('ABSENT'), totalLate: count('LATE'),
-    presentToday: count('PRESENT', true), absentToday: count('ABSENT', true), lateToday: count('LATE', true),
+    totalPresent: present, totalAbsent: count('ABSENT'), totalLate: count('LATE'), totalExcused: count('EXCUSED'),
+    presentToday: count('PRESENT', true), absentToday: count('ABSENT', true), lateToday: count('LATE', true), excusedToday: count('EXCUSED', true),
     overallAttendanceRate: records.length ? 100 * present / records.length : 0,
   };
 }
@@ -337,10 +341,11 @@ async function loadDashboard() {
     document.getElementById('todayAbsent').textContent  = stats.absentToday;
     document.getElementById('todayLate').textContent    = stats.lateToday;
 
-    const total = stats.presentToday + stats.absentToday + stats.lateToday;
+    document.getElementById('todayExcused').textContent = stats.excusedToday;
+    const total = stats.presentToday + stats.absentToday + stats.lateToday + stats.excusedToday;
     const pct   = total > 0 ? Math.round((stats.presentToday / total) * 100) : 0;
     document.getElementById('donutPct').textContent = pct + '%';
-    renderDonut(stats.presentToday, stats.absentToday, stats.lateToday);
+    renderDonut(stats.presentToday, stats.absentToday, stats.lateToday, stats.excusedToday);
   } catch (e) {
     if (token === State.token) toast(e.message, 'error');
   }
@@ -365,7 +370,7 @@ function animateNumber(el, target) {
   requestAnimationFrame(update);
 }
 
-function renderDonut(present, absent, late) {
+function renderDonut(present, absent, late, excused) {
   const canvas = document.getElementById('donutChart');
   if (!canvas) return;
   if (State.donutChart) State.donutChart.destroy();
@@ -373,10 +378,10 @@ function renderDonut(present, absent, late) {
   State.donutChart = new Chart(canvas, {
     type: 'doughnut',
     data: {
-      labels: ['Present', 'Absent', 'Late'],
+      labels: ['Present', 'Absent', 'Late', 'Excused'],
       datasets: [{
-        data: [present, absent, late],
-        backgroundColor: ['#22c55e', '#f04c4c', '#f59e0b'],
+        data: [present, absent, late, excused],
+        backgroundColor: ['#22c55e', '#f04c4c', '#f59e0b', '#818cf8'],
         borderWidth: 0,
         hoverOffset: 4,
       }]
@@ -454,7 +459,7 @@ function renderStudentsTable(students) {
           <button class="btn btn-secondary btn-sm" onclick="openEditStudent(${s.id})">
             <i data-lucide="pencil"></i>
           </button>
-          <button class="btn btn-danger btn-sm" onclick="confirmDeleteStudent(${s.id}, '${escHtml(s.name)}')">
+          <button class="btn btn-danger btn-sm" onclick="confirmDeleteStudent(${s.id})">
             <i data-lucide="trash-2"></i>
           </button>
         </div>
@@ -504,7 +509,8 @@ function openEditStudent(id) {
   openModal('studentModal');
 }
 
-async function confirmDeleteStudent(id, name) {
+async function confirmDeleteStudent(id) {
+  const name = State.students.find(row => row.id === id)?.name;
   if (!confirm(`Delete student "${name}"? This action cannot be undone.`)) return;
   try {
     await api('DELETE', `/api/students/${id}`);
@@ -567,8 +573,12 @@ document.getElementById('studentSearch').addEventListener('input', debounce(func
 async function loadAttendance() {
   showLoading('attendanceTableBody', 6);
   try {
-    State.attendance = await api('GET', attendancePath());
-    renderAttendanceTable(State.attendance);
+    State.attendance = [];
+    document.getElementById('exportCsv').disabled = true;
+    const [records, courses] = await Promise.all([api('GET', attendancePath()), api('GET', '/api/courses')]);
+    const names = new Map(courses.map(c => [c.id, c.name]));
+    State.attendance = records.map(r => ({ ...r, courseName: names.get(r.courseId) }));
+    applyAttendanceFilters();
   } catch (e) {
     toast(e.message, 'error');
   }
@@ -584,7 +594,7 @@ function renderAttendanceTable(records) {
     <tr>
       <td class="cell-primary">${escHtml(r.studentName || '—')}</td>
       <td>${fmtDateLocal(r.date)}</td>
-      <td>Course #${r.courseId || '?'}</td>
+      <td>${escHtml(r.courseName || 'Course #' + r.courseId)}</td>
       <td>${statusBadge(r.status)}</td>
       <td>${escHtml(r.remarks || '—')}</td>
       <td>
@@ -600,20 +610,39 @@ function renderAttendanceTable(records) {
 }
 
 // Filter attendance
-function applyAttendanceFilters() {
+function filteredAttendance() {
   const dateVal   = document.getElementById('attendanceDateFilter').value;
   const statusVal = document.getElementById('attendanceStatusFilter').value;
   let filtered = State.attendance;
   if (dateVal)   filtered = filtered.filter(r => r.date === dateVal);
   if (statusVal) filtered = filtered.filter(r => r.status === statusVal);
-  renderAttendanceTable(filtered);
+  return filtered;
 }
+
+function applyAttendanceFilters() {
+  const rows = filteredAttendance();
+  document.getElementById('exportCsv').disabled = rows.length === 0;
+  renderAttendanceTable(rows);
+}
+
+document.getElementById('exportCsv').addEventListener('click', () => {
+  const rows = filteredAttendance();
+  if (!rows.length) return;
+  const blob = new Blob(['\uFEFF', attendanceCsv(rows)], {type: 'text/csv;charset=utf-8'});
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'attendance-' + localDate() + '.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+});
 
 document.getElementById('attendanceDateFilter').addEventListener('change', applyAttendanceFilters);
 document.getElementById('attendanceStatusFilter').addEventListener('change', applyAttendanceFilters);
 
 async function openMarkAttendanceModal() {
   State.editingAttendanceId = null;
+  document.getElementById('mAttStudent').disabled = false;
+  document.getElementById('mAttCourse').disabled = false;
   document.getElementById('attendanceModalTitle').textContent = 'Mark Attendance';
   document.getElementById('attendanceModalSubmit').textContent = 'Mark';
   document.getElementById('attendanceModalForm').reset();
@@ -629,6 +658,8 @@ async function openEditAttendance(id) {
   const r = State.attendance.find(x => x.id === id);
   if (!r) return;
   State.editingAttendanceId = id;
+  document.getElementById('mAttStudent').disabled = true;
+  document.getElementById('mAttCourse').disabled = true;
   document.getElementById('attendanceModalTitle').textContent = 'Edit Attendance';
   document.getElementById('attendanceModalSubmit').textContent = 'Save Changes';
   document.getElementById('attendanceModalError').classList.add('hidden');
@@ -702,7 +733,7 @@ async function populateCourseSelect(selectId) {
   sel.innerHTML = '<option value="">Select a course…</option>';
   try {
     if (!State.courses.length) State.courses = await api('GET', '/api/courses');
-    State.courses.forEach(c => {
+    State.courses.filter(c => c.active || State.editingAttendanceId).forEach(c => {
       const opt = document.createElement('option');
       opt.value = c.id;
       opt.textContent = `${c.code} — ${c.name}`;
@@ -743,7 +774,7 @@ function renderCoursesTable(courses) {
           <button class="btn btn-secondary btn-sm" onclick="openEditCourse(${c.id})">
             <i data-lucide="pencil"></i>
           </button>
-          <button class="btn btn-danger btn-sm" onclick="confirmDeleteCourse(${c.id}, '${escHtml(c.name)}')">
+          <button class="btn btn-danger btn-sm" onclick="confirmDeleteCourse(${c.id})">
             <i data-lucide="trash-2"></i>
           </button>
         </div>
@@ -777,7 +808,8 @@ function openEditCourse(id) {
   openModal('courseModal');
 }
 
-async function confirmDeleteCourse(id, name) {
+async function confirmDeleteCourse(id) {
+  const name = State.courses.find(row => row.id === id)?.name;
   if (!confirm(`Delete course "${name}"? This action cannot be undone.`)) return;
   try {
     await api('DELETE', `/api/courses/${id}`);
@@ -837,7 +869,7 @@ document.getElementById('courseSearch').addEventListener('input', debounce(funct
 // ANALYTICS
 // =========================================================
 async function loadAnalytics() {
-  showLoading('summaryTableBody', 7);
+  showLoading('summaryTableBody', 8);
   try {
     const [summary, stats] = await Promise.all([
       api('GET', attendancePath(true)),
@@ -858,7 +890,7 @@ async function loadAnalytics() {
 function renderSummaryTable(summary) {
   const tbody = document.getElementById('summaryTableBody');
   if (!summary.length) {
-    tbody.innerHTML = `<tr><td colspan="7" class="table-empty">No data available yet.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" class="table-empty">No data available yet.</td></tr>`;
     return;
   }
   tbody.innerHTML = summary.map(s => `
@@ -868,8 +900,9 @@ function renderSummaryTable(summary) {
       <td>${s.presentCount}</td>
       <td>${s.absentCount}</td>
       <td>${s.lateCount}</td>
+      <td>${s.excusedCount}</td>
       <td>${pctBar(s.attendancePercentage)}</td>
-      <td>${s.lowAttendance
+      <td>${!s.totalClasses ? 'No records' : s.lowAttendance
         ? '<span class="badge badge-absent">⚠ Low</span>'
         : '<span class="badge badge-active">Good</span>'}</td>
     </tr>
@@ -884,12 +917,12 @@ function renderBarChart(stats) {
   State.barChart = new Chart(canvas, {
     type: 'bar',
     data: {
-      labels: ['Present', 'Absent', 'Late'],
+      labels: ['Present', 'Absent', 'Late', 'Excused'],
       datasets: [{
         label: 'Total',
-        data: [stats.totalPresent, stats.totalAbsent, stats.totalLate],
-        backgroundColor: ['rgba(34,197,94,0.6)', 'rgba(240,76,76,0.6)', 'rgba(245,158,11,0.6)'],
-        borderColor:     ['#22c55e', '#f04c4c', '#f59e0b'],
+        data: [stats.totalPresent, stats.totalAbsent, stats.totalLate, stats.totalExcused],
+        backgroundColor: ['#22c55e', '#f04c4c', '#f59e0b', '#818cf8'],
+        borderColor: ['#22c55e', '#f04c4c', '#f59e0b', '#818cf8'],
         borderWidth: 1.5,
         borderRadius: 6,
       }]
@@ -913,10 +946,10 @@ function renderPieChart(stats) {
   State.pieChart = new Chart(canvas, {
     type: 'doughnut',
     data: {
-      labels: ['Present', 'Absent'],
+      labels: ['Present', 'Absent', 'Late', 'Excused'],
       datasets: [{
-        data: [stats.totalPresent, stats.totalAbsent],
-        backgroundColor: ['rgba(34,197,94,0.7)', 'rgba(240,76,76,0.7)'],
+        data: [stats.totalPresent, stats.totalAbsent, stats.totalLate, stats.totalExcused],
+        backgroundColor: ['#22c55e', '#f04c4c', '#f59e0b', '#818cf8'],
         borderWidth: 0,
       }]
     },
@@ -1033,6 +1066,7 @@ function closeCmdPalette() {
 function renderCmdResults(query) {
   const q = query.toLowerCase();
   const filtered = cmdCommands.filter(c => {
+    if (demo && [openAddStudent, openMarkAttendanceModal, openAddCourse].includes(c.action)) return false;
     if (State.user?.role !== 'ADMIN' && c.label === 'Add Course') return false;
     if (State.user?.role === 'STUDENT' && ['Go to Students', 'Add Student', 'Mark Attendance'].includes(c.label)) return false;
     return c.label.toLowerCase().includes(q);
@@ -1082,7 +1116,7 @@ document.getElementById('cmdBackdrop').addEventListener('click', closeCmdPalette
 
 // Ctrl+K shortcut
 document.addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+  if (State.user && (e.ctrlKey || e.metaKey) && e.key === 'k') {
     e.preventDefault();
     if (document.getElementById('cmdPalette').classList.contains('hidden')) {
       openCmdPalette();
@@ -1190,7 +1224,8 @@ function init() {
   wireEvents();
 
   // Auto-login if token exists
-  if (State.token && State.user) {
+  if (demo) document.getElementById('demoBanner').hidden = false;
+  if (demo || (State.token && State.user)) {
     enterApp();
   }
 }

@@ -1,0 +1,21 @@
+name: Verify AttendIQ
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sh mvnw -B verify
+      - run: node --check attendance-ui/app.js
+      - run: node --test tests/reports.test.js

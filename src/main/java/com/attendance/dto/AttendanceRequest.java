@@ -2,6 +2,7 @@ package com.attendance.dto;
 
 import com.attendance.model.AttendanceStatus;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
 
@@ -19,6 +20,7 @@ public class AttendanceRequest {
     @NotNull(message = "Status is required")
     private AttendanceStatus status;
 
+    @Size(max = 255, message = "Remarks must be at most 255 characters")
     private String remarks;
 
     public Long getStudentId() { return studentId; }

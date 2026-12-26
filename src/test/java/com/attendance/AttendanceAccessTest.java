@@ -67,4 +67,45 @@ class AttendanceAccessTest {
         call("PUT", link + "false", owner, null, 200);
         assertTrue(call("GET", "attendance/mine", student, null, 200).isEmpty());
     }
+
+    @Test
+    void onlyConfiguredBrowserOriginsPassPreflight() throws Exception {
+        for (String origin : new String[]{"http://localhost:5173", "https://unlisted.example"}) {
+            var result = mvc.perform(request(HttpMethod.OPTIONS, "/api/auth/login")
+                    .header("Origin", origin).header("Access-Control-Request-Method", "POST")
+                    .header("Access-Control-Request-Headers", "content-type"));
+            if (origin.equals("http://localhost:5173")) {
+                result.andExpect(status().isOk());
+                assertEquals(origin, result.andReturn().getResponse().getHeader("Access-Control-Allow-Origin"));
+            } else {
+                result.andExpect(status().isForbidden());
+            }
+        }
+    }
+
+    @Test
+    @org.springframework.security.test.context.support.WithMockUser(username="owner@example.com", roles="ADMIN")
+    void protectsHistoryAndRejectsConflictingEdits() throws Exception {
+        long student = call("POST", "students", null, """
+                {"email":"history@example.com","name":"History Student"}
+                """, 201).get("id").asLong();
+        long course = call("POST", "courses", null, """
+                {"code":"LAB1","name":"Demo Lab","active":true}
+                """, 201).get("id").asLong();
+        String body = """
+                {"studentId":%d,"courseId":%d,"date":"2026-10-08","status":"PRESENT"}
+                """.formatted(student, course);
+        call("POST", "attendance/mark", null, body.replace("PRESENT","UNKNOWN"), 400);
+        call("POST", "attendance/mark", null, body.replace("courseId\":" + course, "courseId\":999999"), 404);
+        long mark = call("POST", "attendance/mark", null, body, 201).get("id").asLong();
+        String next = body.replace("10-08", "10-09");
+        call("POST", "attendance/mark", null, next, 201);
+        call("PUT", "attendance/" + mark, null, next, 400);
+        call("PUT", "attendance/" + mark, null, body.replace("courseId\":" + course, "courseId\":999999"), 400);
+        call("PUT", "attendance/" + mark, null, body.replace("PRESENT", "LATE"), 200);
+        assertEquals(50, call("GET", "attendance/summary/student/" + student, null, null, 200)
+                .get("attendancePercentage").asInt());
+        call("DELETE", "students/" + student, null, null, 400);
+        call("DELETE", "courses/" + course, null, null, 400);
+    }
 }

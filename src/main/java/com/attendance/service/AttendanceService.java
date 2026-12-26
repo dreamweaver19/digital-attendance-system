@@ -6,7 +6,8 @@ import com.attendance.dto.AttendanceSummaryDto;
 import com.attendance.exception.BadRequestException;
 import com.attendance.exception.NotFoundException;
 import com.attendance.model.Attendance;
-import com.attendance.model.AttendanceStatus;
+import com.attendance.repository.CourseRepository;
+import com.attendance.repository.UserRepository;
 import com.attendance.model.Student;
 import com.attendance.repository.AttendanceRepository;
 import com.attendance.repository.StudentRepository;
@@ -17,7 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
+import java.util.Optional;
 import java.util.List;
 
 @Service
@@ -28,16 +29,18 @@ public class AttendanceService {
     private final AttendanceRepository attendanceRepository;
     private final StudentRepository studentRepository;
 
-    private final com.attendance.repository.UserRepository accounts;
+    private final UserRepository accounts;
+    private final CourseRepository courses;
 
     public AttendanceService(AttendanceRepository attendanceRepository, StudentRepository studentRepository,
-                             com.attendance.repository.UserRepository accounts) {
+                             UserRepository accounts, CourseRepository courses) {
+        this.courses = courses;
         this.accounts = accounts;
         this.attendanceRepository = attendanceRepository;
         this.studentRepository = studentRepository;
     }
 
-    private java.util.Optional<Student> linkedStudent(String email) {
+    private Optional<Student> linkedStudent(String email) {
         return accounts.findByEmail(email).flatMap(user -> studentRepository.findByLinkedUserId(user.getId()));
     }
 
@@ -48,13 +51,18 @@ public class AttendanceService {
 
     @Transactional(readOnly = true)
     public List<AttendanceSummaryDto> mySummary(String email) {
-        return linkedStudent(email).stream().map(this::buildSummary).toList();
+        return linkedStudent(email).map(student -> attendanceRepository.summarize(student.getId()))
+                .orElseGet(List::of);
     }
 
     @Transactional
     public AttendanceResponse markAttendance(AttendanceRequest request) {
         Student student = studentRepository.findById(request.getStudentId())
                 .orElseThrow(() -> new NotFoundException("Student not found with id: " + request.getStudentId()));
+
+        var course = courses.findById(request.getCourseId())
+                .orElseThrow(() -> new NotFoundException("Course not found"));
+        if (!course.isActive()) throw new BadRequestException("This course is inactive");
 
         if (attendanceRepository.existsByStudentIdAndCourseIdAndDate(
                 request.getStudentId(), request.getCourseId(), request.getDate())) {
@@ -66,14 +74,14 @@ public class AttendanceService {
 
         Attendance attendance = new Attendance();
         attendance.setStudent(student);
+        accounts.findByEmail(markedBy).ifPresent(user -> attendance.setMarkedByUserId(user.getId()));
         attendance.setCourseId(request.getCourseId());
         attendance.setDate(request.getDate());
         attendance.setStatus(request.getStatus());
         attendance.setRemarks(request.getRemarks());
 
         Attendance saved = attendanceRepository.save(attendance);
-        log.info("Attendance marked: student={}, course={}, date={}, status={} by {}",
-                student.getName(), request.getCourseId(), request.getDate(), request.getStatus(), markedBy);
+        log.info("Attendance recorded id={}", saved.getId());
         return toResponse(saved);
     }
 
@@ -81,11 +89,20 @@ public class AttendanceService {
     public AttendanceResponse editAttendance(Long id, AttendanceRequest request) {
         Attendance attendance = attendanceRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Attendance record not found with id: " + id));
+        if (!attendance.getStudent().getId().equals(request.getStudentId())
+                || !attendance.getCourseId().equals(request.getCourseId())) {
+            throw new BadRequestException("An existing mark cannot be reassigned to another student or course");
+        }
+        if (!attendance.getDate().equals(request.getDate())
+                && attendanceRepository.existsByStudentIdAndCourseIdAndDate(
+                        request.getStudentId(), request.getCourseId(), request.getDate())) {
+            throw new BadRequestException("Attendance already exists for this date");
+        }
         attendance.setStatus(request.getStatus());
         attendance.setRemarks(request.getRemarks());
-        if (request.getDate() != null) attendance.setDate(request.getDate());
+        attendance.setDate(request.getDate());
         Attendance saved = attendanceRepository.save(attendance);
-        log.info("Attendance edited: id={}, new status={}", id, request.getStatus());
+        log.info("Attendance edited id={}", id);
         return toResponse(saved);
     }
 
@@ -120,41 +137,13 @@ public class AttendanceService {
 
     @Transactional(readOnly = true)
     public List<AttendanceSummaryDto> getAttendanceSummary() {
-        List<Student> students = studentRepository.findAll();
-        List<AttendanceSummaryDto> summaries = new ArrayList<>();
-        for (Student student : students) {
-            summaries.add(buildSummary(student));
-        }
-        return summaries;
+        return attendanceRepository.summarize(null);
     }
 
     @Transactional(readOnly = true)
     public AttendanceSummaryDto getStudentAttendanceSummary(Long studentId) {
-        Student student = studentRepository.findById(studentId)
+        return attendanceRepository.summarize(studentId).stream().findFirst()
                 .orElseThrow(() -> new NotFoundException("Student not found with id: " + studentId));
-        return buildSummary(student);
-    }
-
-    private AttendanceSummaryDto buildSummary(Student student) {
-        long total   = attendanceRepository.countByStudentId(student.getId());
-        long present = attendanceRepository.countByStudentIdAndStatus(student.getId(), AttendanceStatus.PRESENT);
-        long absent  = attendanceRepository.countByStudentIdAndStatus(student.getId(), AttendanceStatus.ABSENT);
-        long late    = attendanceRepository.countByStudentIdAndStatus(student.getId(), AttendanceStatus.LATE);
-        long excused = attendanceRepository.countByStudentIdAndStatus(student.getId(), AttendanceStatus.EXCUSED);
-        double pct   = total > 0 ? Math.round(((double) present / total) * 10000.0) / 100.0 : 0.0;
-
-        AttendanceSummaryDto dto = new AttendanceSummaryDto();
-        dto.setStudentId(student.getId());
-        dto.setStudentName(student.getName());
-        dto.setStudentEmail(student.getEmail());
-        dto.setTotalClasses(total);
-        dto.setPresentCount(present);
-        dto.setAbsentCount(absent);
-        dto.setLateCount(late);
-        dto.setExcusedCount(excused);
-        dto.setAttendancePercentage(pct);
-        dto.setLowAttendance(pct < 75.0 && total > 0);
-        return dto;
     }
 
     public AttendanceResponse toResponse(Attendance a) {

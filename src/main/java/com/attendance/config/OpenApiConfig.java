@@ -2,7 +2,6 @@ package com.attendance.config;
 
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
-import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
@@ -23,12 +22,9 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("Digital Attendance Management System API")
-                        .description("Production-ready REST API for managing student attendance. " +
+                        .description("REST API for managing student attendance. " +
                                 "Authenticate via /api/auth/login and use the returned JWT token.")
-                        .version("1.0.0")
-                        .contact(new Contact()
-                                .name("Attendance System")
-                                .email("admin@attendance.com")))
+                        .version("1.0.0"))
                 .addSecurityItem(new SecurityRequirement().addList(securitySchemeName))
                 .components(new Components()
                         .addSecuritySchemes(securitySchemeName,

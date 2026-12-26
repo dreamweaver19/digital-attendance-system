@@ -3,15 +3,6 @@
 -- Runs AFTER Hibernate creates the schema via ddl-auto
 -- =========================================================
 
--- Admin user: admin@attendiq.com / password123
--- Faculty:    faculty@attendiq.com / password123
--- BCrypt(10) hash of "password123"
-INSERT INTO users (name, email, password, role, enabled, created_at, updated_at)
-VALUES ('Admin User', 'admin@attendiq.com', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', 'ADMIN', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
-
-INSERT INTO users (name, email, password, role, enabled, created_at, updated_at)
-VALUES ('Dr. Priya Shah', 'faculty@attendiq.com', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', 'FACULTY', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
-
 -- Courses
 INSERT INTO courses (name, code, description, department, credits, active, created_at, updated_at)
 VALUES ('Data Structures & Algorithms', 'CS201', 'Core data structures and algorithm design', 'Computer Science', 4, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);

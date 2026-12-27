@@ -11,27 +11,39 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/admin/courses/{courseId}/faculty")
+@RequestMapping("/api/admin/courses/{courseId}")
 @PreAuthorize("hasRole('ADMIN')")
 public class FacultyController {
     private final CourseAccess access;
 
     public FacultyController(CourseAccess access) { this.access = access; }
 
+    @PutMapping("/enrollments/{studentId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void enroll(@PathVariable Long courseId, @PathVariable Long studentId) {
+        access.setEnrollment(courseId, studentId, true);
+    }
+
+    @DeleteMapping("/enrollments/{studentId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void withdraw(@PathVariable Long courseId, @PathVariable Long studentId) {
+        access.setEnrollment(courseId, studentId, false);
+    }
+
     public record Assignment(@Email @NotBlank String email, boolean promote) {}
 
-    @GetMapping
+    @GetMapping("/faculty")
     public List<CourseAccess.Instructor> list(@PathVariable Long courseId) {
         return access.instructors(courseId);
     }
 
-    @PutMapping
+    @PutMapping("/faculty")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void assign(@PathVariable Long courseId, @Valid @RequestBody Assignment request) {
         access.assign(courseId, request.email(), request.promote());
     }
 
-    @DeleteMapping("/{userId}")
+    @DeleteMapping("/faculty/{userId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void revoke(@PathVariable Long courseId, @PathVariable Long userId) {
         access.revoke(courseId, userId);

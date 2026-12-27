@@ -15,6 +15,13 @@ import java.time.LocalDateTime;
 @EntityListeners(AuditingEntityListener.class)
 public class Student {
 
+    @ManyToMany
+    @JoinTable(name = "course_enrollments", joinColumns = @JoinColumn(name = "student_id"),
+            inverseJoinColumns = @JoinColumn(name = "course_id"))
+    private java.util.Set<Course> enrollments = new java.util.HashSet<>();
+
+    public java.util.Set<Course> getEnrollments() { return enrollments; }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id")

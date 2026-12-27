@@ -62,7 +62,7 @@ public class AttendanceService {
 
     @Transactional
     public AttendanceResponse markAttendance(AttendanceRequest request) {
-        access.check(request.getCourseId());
+        access.checkEnrollment(request.getCourseId(), request.getStudentId());
         Student student = studentRepository.findById(request.getStudentId())
                 .orElseThrow(() -> new NotFoundException("Student not found with id: " + request.getStudentId()));
 
@@ -95,7 +95,7 @@ public class AttendanceService {
     public AttendanceResponse editAttendance(Long id, AttendanceRequest request) {
         Attendance attendance = attendanceRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Attendance record not found with id: " + id));
-        access.check(attendance.getCourseId());
+        access.checkEnrollment(attendance.getCourseId(), attendance.getStudent().getId());
         if (!attendance.getStudent().getId().equals(request.getStudentId())
                 || !attendance.getCourseId().equals(request.getCourseId())) {
             throw new BadRequestException("An existing mark cannot be reassigned to another student or course");
@@ -117,7 +117,8 @@ public class AttendanceService {
         if (access.faculty()) {
             var ids = access.assignedIds();
             if (ids.isEmpty()) return List.of();
-            filter = filter.and((a, q, cb) -> a.get("courseId").in(ids));
+            filter = filter.and((a, q, cb) -> cb.and(a.get("courseId").in(ids),
+                    cb.equal(a.join("student").join("enrollments").get("id"), a.get("courseId"))));
         }
         return attendanceRepository.findAll(filter, Sort.by("date", "id").descending())
                 .stream().map(this::toResponse).toList();
@@ -130,6 +131,7 @@ public class AttendanceService {
 
     @Transactional(readOnly = true)
     public List<AttendanceResponse> getAttendanceByStudent(Long studentId) {
+        access.checkStudent(studentId);
         if (!studentRepository.existsById(studentId)) throw new NotFoundException("Student not found");
         return history((a, q, cb) -> cb.equal(a.get("student").get("id"), studentId));
     }

@@ -87,7 +87,7 @@ public class StudentController {
     @GetMapping("/page")
     public com.attendance.service.ReportService.Window<StudentResponse> browse(
             @RequestParam(defaultValue="") String q, @RequestParam(defaultValue="0") int page,
-            @RequestParam(defaultValue="20") int size) {
-        return studentService.browse(q, page, size);
+            @RequestParam(defaultValue="20") int size, @RequestParam(required=false) Long courseId) {
+        return studentService.browse(q, page, size, courseId);
     }
 }

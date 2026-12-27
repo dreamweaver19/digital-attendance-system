@@ -40,9 +40,10 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long>, o
                 sum(case when a.status = com.attendance.model.AttendanceStatus.ABSENT then 1 else 0 end),
                 sum(case when a.status = com.attendance.model.AttendanceStatus.LATE then 1 else 0 end),
                 sum(case when a.status = com.attendance.model.AttendanceStatus.EXCUSED then 1 else 0 end))
-            from Student s left join Attendance a on a.student.id = s.id
+            from Student s left join s.enrollments c on :restricted = true and c.id in :courses
+            left join Attendance a on a.student.id = s.id and (:restricted = false or a.courseId = c.id)
             where s.id = coalesce(:studentId, s.id)
-              and (:restricted = false or a.courseId in :courses)
+              and (:restricted = false or c.id is not null)
             group by s.id, s.name, s.email
             order by s.name, s.id
             """)

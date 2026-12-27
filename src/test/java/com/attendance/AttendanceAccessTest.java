@@ -146,6 +146,14 @@ class AttendanceAccessTest {
         String teacher = call("POST", "auth/login", null, credentials, 200).get("token").asText();
         assertEquals(1, call("GET", endpoint, admin, null, 200).size());
         assertEquals(1, call("GET", "courses/page", teacher, null, 200).get("total").asInt());
+        String roster = "admin/courses/" + first + "/enrollments/" + id;
+        assertEquals(0, call("GET", "students", teacher, null, 200).size());
+        call("PUT", roster, teacher, null, 403);
+        call("PUT", roster, admin, null, 204);
+        call("PUT", roster, admin, null, 204);
+        em.flush();
+        assertEquals(1, call("GET", "reports/overview", teacher, null, 200).path("totalStudents").asInt());
+        assertEquals(0, call("GET", "attendance/summary", teacher, null, 200).at("/0/totalClasses").asInt());
         assertEquals(1, call("GET", "students/page?q=learner", teacher, null, 200).get("total").asInt());
         call("GET", "courses/" + second, teacher, null, 403);
         String format = """
@@ -177,6 +185,27 @@ class AttendanceAccessTest {
         assertEquals(3, call("GET", "attendance/all", teacher, null, 200).size());
         assertEquals(1, call("GET", "attendance/date/2026-06-01", teacher, null, 200).size());
         call("GET", "attendance/course/" + second, teacher, null, 403);
+        // Both courses assigned, but only the first has this student.
+        call("PUT", "admin/courses/" + second + "/faculty", admin, assignment, 204);
+        em.flush();
+        assertEquals(0, call("GET", "students/page?courseId=" + second, teacher, null, 200).path("total").asInt());
+        call("POST", "attendance/mark", teacher, format.formatted(id, second, 4, "LATE"), 403);
+        call("PUT", "attendance/" + mark, teacher, other, 403);
+        assertEquals(3, call("GET", "reports/attendance", teacher, null, 200).path("total").asInt());
+        assertEquals(3, call("GET", "attendance/all", teacher, null, 200).size());
+        call("DELETE", roster, teacher, null, 403);
+        call("DELETE", roster, admin, null, 204);
+        em.flush();
+        assertEquals(0, call("GET", "students/search?q=learner", teacher, null, 200).size());
+        assertEquals(0, call("GET", "students/all", teacher, null, 200).size());
+        call("GET", "students/" + id, teacher, null, 404);
+        call("GET", "attendance/student/" + id, teacher, null, 404);
+        assertEquals(0, call("GET", "attendance/summary", teacher, null, 200).size());
+        assertEquals(0, call("GET", "reports/summary", teacher, null, 200).path("total").asInt());
+        assertEquals(0, call("GET", "reports/overview", teacher, null, 200).path("totalStudents").asInt());
+        assertEquals(0, call("GET", "attendance/all", teacher, null, 200).size());
+        assertEquals(4, call("GET", "reports/attendance", admin, null, 200).path("total").asInt());
+        call("DELETE", "admin/courses/" + second + "/faculty/" + signup.get("id").asLong(), admin, null, 204);
         call("DELETE", endpoint + "/" + signup.get("id").asLong(), admin, null, 204);
         em.flush();
         assertEquals(0, call("GET", "reports/attendance", teacher, null, 200).get("total").asInt());

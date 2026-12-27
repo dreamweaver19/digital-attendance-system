@@ -28,7 +28,10 @@ public class StudentService {
 
     private final AttendanceRepository attendance;
 
-    public StudentService(AttendanceRepository attendance, StudentRepository studentRepository, UserRepository accounts) {
+    private final CourseAccess access;
+
+    public StudentService(CourseAccess access, AttendanceRepository attendance, StudentRepository studentRepository, UserRepository accounts) {
+        this.access = access;
         this.accounts = accounts;
         this.attendance = attendance;
         this.studentRepository = studentRepository;
@@ -61,11 +64,12 @@ public class StudentService {
 
     @Transactional(readOnly = true)
     public List<StudentResponse> getStudents() {
-        return studentRepository.findAll().stream().map(this::toResponse).toList();
+        return searchStudents("");
     }
 
     @Transactional(readOnly = true)
     public StudentResponse getStudent(Long id) {
+        access.checkStudent(id);
         return studentRepository.findById(id)
                 .map(this::toResponse)
                 .orElseThrow(() -> new NotFoundException("Student not found with id: " + id));
@@ -120,9 +124,17 @@ public class StudentService {
 
     @Transactional(readOnly = true)
     public List<StudentResponse> searchStudents(String query) {
-        if (query == null || query.isBlank()) return getStudents();
-        return studentRepository.searchByNameOrEmailOrRollNumber(query.trim()).stream()
-                .map(this::toResponse).toList();
+        return directory(query == null ? "" : query, null, org.springframework.data.domain.Pageable.unpaged())
+                .stream().map(this::toResponse).toList();
+    }
+
+    private org.springframework.data.domain.Page<Student> directory(String q, Long courseId,
+                                                                    org.springframework.data.domain.Pageable page) {
+        boolean restricted = courseId != null || access.faculty();
+        if (courseId != null) access.check(courseId);
+        var ids = courseId != null ? List.of(courseId) : access.faculty() ? access.assignedIds() : List.of(0L);
+        if (ids.isEmpty()) return org.springframework.data.domain.Page.empty(page);
+        return studentRepository.browse(q.trim(), restricted, ids, page);
     }
 
     @Transactional(readOnly = true)
@@ -151,9 +163,9 @@ public class StudentService {
     }
 
     @Transactional(readOnly = true)
-    public ReportService.Window<StudentResponse> browse(String q, int page, int size) {
+    public ReportService.Window<StudentResponse> browse(String q, int page, int size, Long courseId) {
         ReportService.validate(page, size);
-        var result = studentRepository.browse(q.trim(), org.springframework.data.domain.PageRequest.of(page, size));
+        var result = directory(q, courseId, org.springframework.data.domain.PageRequest.of(page, size));
         return new ReportService.Window<>(result.stream().map(this::toResponse).toList(), page, size, result.getTotalElements());
     }
 }

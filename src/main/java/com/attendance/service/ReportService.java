@@ -29,13 +29,23 @@ public class ReportService {
                            double overallAttendanceRate) {}
 
     // Scope is derived from the authenticated account, never a query parameter.
-    private String scope(MapSqlParameterSource params) {
+    private static final String FACULTY_ROSTER = """
+            select e.student_id, e.course_id from course_enrollments e
+            join faculty_courses fc on fc.course_id=e.course_id
+            join users u on u.id=fc.user_id where u.email=:email
+            """;
+
+    private Role role(MapSqlParameterSource params) {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         var role = Role.valueOf(auth.getAuthorities().iterator().next().getAuthority().substring(5));
         params.addValue("email", auth.getName());
-        return switch (role) {
+        return role;
+    }
+
+    private String scope(MapSqlParameterSource params) {
+        return switch (role(params)) {
             case ADMIN -> "1=1";
-            case FACULTY -> "a.course_id in (select fc.course_id from faculty_courses fc join users u on u.id=fc.user_id where u.email=:email)";
+            case FACULTY -> "(a.student_id, a.course_id) in (" + FACULTY_ROSTER + ")";
             case STUDENT -> "s.linked_user_id=(select u.id from users u where u.email=:email)";
         };
     }
@@ -65,15 +75,19 @@ public class ReportService {
     }
 
     private String grouped(MapSqlParameterSource params) {
+        // Anchor faculty totals to enrollments so students with no marks remain visible.
+        String roster = role(params) == Role.FACULTY
+                ? " join (" + FACULTY_ROSTER + ") r on r.student_id=s.id "
+                    + "left join attendance a on a.student_id=s.id and a.course_id=r.course_id"
+                : " left join attendance a on a.student_id=s.id where " + scope(params);
         return """
             select s.id,s.name,s.email,count(a.id) as marks,
                 sum(case when a.status='PRESENT' then 1 else 0 end) as present_count,
                 sum(case when a.status='ABSENT' then 1 else 0 end) as absent_count,
                 sum(case when a.status='LATE' then 1 else 0 end) as late_count,
                 sum(case when a.status='EXCUSED' then 1 else 0 end) as excused_count
-            from students s left join attendance a on a.student_id=s.id
-            where
-            """ + scope(params) + " group by s.id,s.name,s.email";
+            from students s
+            """ + roster + " group by s.id,s.name,s.email";
     }
 
     public Window<AttendanceSummaryDto> summary(int page, int size) {

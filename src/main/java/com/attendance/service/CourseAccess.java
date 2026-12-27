@@ -46,6 +46,30 @@ public class CourseAccess {
         }
     }
 
+    public void checkEnrollment(Long courseId, Long studentId) {
+        check(courseId);
+        if (faculty() && !students.enrolled(studentId, List.of(courseId))) {
+            throw new AccessDeniedException("Student outside course roster");
+        }
+    }
+
+    public void checkStudent(Long studentId) {
+        if (faculty()) {
+            var ids = assignedIds();
+            if (ids.isEmpty() || !students.enrolled(studentId, ids)) {
+                throw new NotFoundException("Student not found");
+            }
+        }
+    }
+
+    @Transactional
+    public void setEnrollment(Long courseId, Long studentId, boolean enrolled) {
+        var course = courses.findById(courseId).orElseThrow(() -> new NotFoundException("Course not found"));
+        var student = students.findById(studentId).orElseThrow(() -> new NotFoundException("Student not found"));
+        if (enrolled) student.getEnrollments().add(course);
+        else student.getEnrollments().remove(course);
+    }
+
     public record Instructor(Long id, String name, String email) {
         Instructor(User user) { this(user.getId(), user.getName(), user.getEmail()); }
     }

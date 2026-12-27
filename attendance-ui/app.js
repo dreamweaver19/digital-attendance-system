@@ -234,6 +234,8 @@ function logout() {
     State[key]?.destroy();
     State[key] = null;
   }
+  document.querySelectorAll('.modal').forEach(modal => closeModal(modal.id));
+  document.querySelectorAll('#rosterList, #facultyList, #mAttStudent, #mAttCourse').forEach(el => el.replaceChildren());
   State.students = [];
   State.courses = [];
   State.attendance = [];
@@ -628,8 +630,8 @@ async function openMarkAttendanceModal() {
   document.getElementById('mAttDate').value = localDate();
   document.getElementById('attendanceModalError').classList.add('hidden');
 
-  await populateStudentSelect('mAttStudent');
   await populateCourseSelect('mAttCourse');
+  await populateStudentSelect('mAttStudent');
   openModal('attendanceModal');
 }
 
@@ -643,11 +645,11 @@ async function openEditAttendance(id) {
   document.getElementById('attendanceModalSubmit').textContent = 'Save Changes';
   document.getElementById('attendanceModalError').classList.add('hidden');
 
-  await populateStudentSelect('mAttStudent');
   await populateCourseSelect('mAttCourse');
 
+  document.getElementById('mAttCourse').value = r.courseId;
+  await populateStudentSelect('mAttStudent');
   document.getElementById('mAttStudent').value = r.studentId;
-  document.getElementById('mAttCourse').value  = r.courseId;
   document.getElementById('mAttDate').value    = r.date;
   document.getElementById('mAttStatus').value  = r.status;
   document.getElementById('mAttRemarks').value = r.remarks || '';
@@ -690,20 +692,34 @@ document.getElementById('attendanceModalForm').addEventListener('submit', async 
   }
 });
 
+let studentRequest;
+document.getElementById('mAttCourse').addEventListener('change', () => {
+  if (State.user?.role === 'FACULTY') populateStudentSelect('mAttStudent');
+});
+
 async function populateStudentSelect(selectId) {
   const sel = document.getElementById(selectId);
   const current = sel.value;
   sel.innerHTML = '<option value="">Select a student…</option>';
   try {
-    const students = await allPages(page => requestPage('students', page, 100));
+    const ticket = studentRequest = Symbol();
+    const scoped = State.user?.role === 'FACULTY';
+    const courseId = document.getElementById('mAttCourse').value;
+    if (scoped && !courseId) {
+      sel.options[0].textContent = 'Select a course first';
+      return;
+    }
+    const students = await allPages(page => requestPage('students', page, 100, scoped ? {courseId} : {}));
+    if (ticket !== studentRequest) return;
+    if (!students.length) sel.options[0].textContent = 'No students available';
     students.forEach(s => {
       const opt = document.createElement('option');
       opt.value = s.id;
       opt.textContent = `${s.name} (${s.rollNumber || s.email})`;
       sel.appendChild(opt);
     });
-    if (current) sel.value = current;
-  } catch (e) { console.warn(e); }
+    if (current && !scoped) sel.value = current;
+  } catch (e) { toast(e.message, 'error'); }
 }
 
 async function populateCourseSelect(selectId) {
@@ -744,6 +760,7 @@ function renderCoursesTable(courses) {
       <td><span class="badge ${c.active ? 'badge-active' : 'badge-inactive'}">${c.active ? 'Active' : 'Inactive'}</span></td>
       <td>
         <div class="table-actions">
+          <button class="btn btn-secondary btn-sm" onclick="openRoster(${c.id})">Roster</button>
           <button class="btn btn-secondary btn-sm" onclick="openFaculty(${c.id})">Faculty</button>
           <button class="btn btn-secondary btn-sm" onclick="openEditCourse(${c.id})">
             <i data-lucide="pencil"></i>

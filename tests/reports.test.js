@@ -62,3 +62,10 @@ test('export collects every page and handles empty searches', async () => {
   assert.deepEqual(await allPages(i => demoPage('attendance', rows, i, 100, {})), rows);
   assert.deepEqual(await allPages(i => demoPage('students', [], i, 10, {})), []);
 });
+
+test('roster queries keep the course filter across search pages', () => {
+  assert.equal(livePageUrl('students', 2, 6, { q: 'Lee', courseId: 42 }),
+    '/api/students/page?page=2&size=6&q=Lee&courseId=42');
+  assert.equal(livePageUrl('students', 0, 6, { q: '', courseId: null }),
+    '/api/students/page?page=0&size=6');
+});

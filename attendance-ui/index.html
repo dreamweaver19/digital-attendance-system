@@ -645,21 +645,21 @@
         <div class="modal-body">
           <div class="form-grid">
             <div class="field-group">
-              <label for="mAttStudent">Student *</label>
-              <div class="input-wrapper select-wrapper">
-                <i data-lucide="user" class="input-icon"></i>
-                <select id="mAttStudent" required>
-                  <option value="">Select a student…</option>
-                </select>
-                <i data-lucide="chevron-down" class="select-chevron"></i>
-              </div>
-            </div>
-            <div class="field-group">
               <label for="mAttCourse">Course *</label>
               <div class="input-wrapper select-wrapper">
                 <i data-lucide="book-open" class="input-icon"></i>
                 <select id="mAttCourse" required>
                   <option value="">Select a course…</option>
+                </select>
+                <i data-lucide="chevron-down" class="select-chevron"></i>
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="mAttStudent">Student *</label>
+              <div class="input-wrapper select-wrapper">
+                <i data-lucide="user" class="input-icon"></i>
+                <select id="mAttStudent" required>
+                  <option value="">Select a student…</option>
                 </select>
                 <i data-lucide="chevron-down" class="select-chevron"></i>
               </div>
@@ -701,6 +701,27 @@
       </form>
     </div>
 
+    <div class="modal hidden" id="rosterModal" role="dialog" aria-modal="true" aria-labelledby="rosterTitle">
+      <div class="modal-header">
+        <h3 id="rosterTitle">Course roster</h3>
+        <button class="modal-close-btn" data-close-modal="rosterModal" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body">
+        <p class="faculty-help">Enrollment gives assigned instructors access to this student's profile and attendance for this course. Removing a student preserves past marks.</p>
+        <div class="input-wrapper"><i data-lucide="search" class="input-icon"></i>
+          <input type="search" id="rosterSearch" aria-label="Find a student" placeholder="Name, roll number or email" />
+        </div>
+        <label class="verify-faculty"><input type="checkbox" id="rosterOnly" checked /> Show enrolled students only</label>
+        <div id="rosterList" aria-live="polite"></div>
+      </div>
+      <div class="modal-footer">
+        <output id="rosterCount"></output>
+        <button class="btn btn-secondary btn-sm" id="rosterPrev">Previous</button>
+        <button class="btn btn-secondary btn-sm" id="rosterNext">Next</button>
+        <button class="btn btn-primary btn-sm" data-close-modal="rosterModal">Done</button>
+      </div>
+    </div>
+
     <div class="modal hidden" id="facultyModal" role="dialog" aria-modal="true" aria-labelledby="facultyTitle">
       <div class="modal-header">
         <h3 id="facultyTitle">Course faculty</h3>
@@ -716,7 +737,7 @@
             </div>
           </div>
           <label class="verify-faculty"><input id="facultyConfirm" type="checkbox" required />
-            I verified this instructor’s identity. Grant faculty access to this course and read access to the student directory.
+            I verified this instructor’s identity. Grant faculty access to this course and read access to its enrolled students.
           </label>
           <p class="faculty-help">New instructors must register first and sign in again after assignment. Linked student accounts are ineligible.</p>
           <div id="facultyError" role="alert" class="modal-error hidden"></div>

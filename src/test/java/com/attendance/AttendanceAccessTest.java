@@ -214,4 +214,64 @@ class AttendanceAccessTest {
         assertEquals(0, call("GET", "courses", teacher, null, 200).size());
         call("POST", "attendance/mark", teacher, format.formatted(id, first, 4, "LATE"), 403);
     }
+
+    @Test
+    void directoryAndReportsUseCurrentEnrollmentEvenAfterReassignment() throws Exception {
+        String admin = call("POST", "auth/login", null, """
+                {"email":"owner@example.com","password":"test-only-initial-password"}
+                """, 200).path("token").asText();
+        String credentials = """
+                {"name":"Instructor","email":"staff@example.com","password":"TestOnly123"}
+                """;
+        call("POST", "auth/register", null, credentials, 201);
+        long a = call("POST", "courses", admin, """
+                {"code":"SCI","name":"Science","active":true}
+                """, 201).path("id").asLong();
+        long b = call("POST", "courses", admin, """
+                {"code":"ART","name":"Arts","active":true}
+                """, 201).path("id").asLong();
+        long first = call("POST", "students", admin, """
+                {"name":"Alice","email":"alice@example.com"}
+                """, 201).path("id").asLong();
+        long second = call("POST", "students", admin, """
+                {"name":"Ben","email":"ben@example.com"}
+                """, 201).path("id").asLong();
+        String science = "admin/courses/" + a;
+        String arts = "admin/courses/" + b;
+        String assignment = """
+                {"email":"staff@example.com","promote":true}
+                """;
+        call("PUT", science + "/faculty", admin, assignment, 204);
+        call("PUT", science + "/enrollments/" + first, admin, null, 204);
+        call("PUT", arts + "/enrollments/" + second, admin, null, 204);
+        em.flush();
+        String teacher = call("POST", "auth/login", null, credentials, 200).path("token").asText();
+        call("GET", "students/page?courseId=" + b, teacher, null, 403);
+        call("GET", "students/" + second, teacher, null, 404);
+        call("GET", "students/" + first, teacher, null, 200);
+        assertEquals(0, call("GET", "students/page?q=ben", teacher, null, 200).path("total").asInt());
+        assertEquals(1, call("GET", "students/page?size=1", teacher, null, 200).path("total").asInt());
+        assertEquals(2, call("GET", "students", admin, null, 200).size());
+        String data = """
+                {"studentId":%d,"courseId":%d,"date":"2026-05-18","status":"PRESENT"}
+                """.formatted(first, a);
+        long mark = call("POST", "attendance/mark", teacher, data, 201).path("id").asLong();
+        call("PUT", arts + "/faculty", admin, assignment, 204);
+        call("PUT", arts + "/enrollments/" + first, admin, null, 204);
+        em.flush();
+        assertEquals(2, call("GET", "students", teacher, null, 200).size());
+        assertEquals(2, call("GET", "reports/summary", teacher, null, 200).path("total").asInt());
+        assertEquals(1, call("GET", "attendance/summary", teacher, null, 200).at("/0/totalClasses").asInt());
+        call("DELETE", science + "/enrollments/" + first, admin, null, 204);
+        em.flush();
+        call("GET", "students/" + first, teacher, null, 200);
+        call("PUT", "attendance/" + mark, teacher, data, 403);
+        assertEquals(0, call("GET", "reports/attendance", teacher, null, 200).path("total").asInt());
+        assertEquals(0, call("GET", "reports/overview?today=2026-05-18", teacher, null, 200).path("presentToday").asInt());
+        assertEquals(0, call("GET", "attendance/student/" + first, teacher, null, 200).size());
+        call("PUT", science + "/enrollments/" + first, admin, null, 204);
+        em.flush();
+        assertEquals(1, call("GET", "reports/attendance", teacher, null, 200).path("total").asInt());
+        call("PUT", "attendance/" + mark, teacher, data.replace("PRESENT", "LATE"), 200);
+    }
 }

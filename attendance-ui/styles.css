@@ -1380,3 +1380,9 @@ body[data-role="DEMO"] :is(.table-actions, #openAddStudentBtn, #openMarkAttendan
 #facultyList, .faculty-help, .verify-faculty { font-size: .88rem; line-height: 1.5; color: var(--c-text-2); }
 .verify-faculty input { width: auto; margin-right: 6px; }
 body[data-role="FACULTY"] :is(#openAddStudentBtn,#studentsTableBody .table-actions) {display:none !important;}
+
+#rosterList > div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .45rem 0; }
+#rosterList span { overflow-wrap: anywhere; }
+#rosterList, #rosterCount { font-size: .88rem; }
+#rosterModal .modal-footer, #coursesTableBody .table-actions { flex-wrap: wrap; }
+#rosterCount { margin-right: auto; }

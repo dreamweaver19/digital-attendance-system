@@ -21,7 +21,7 @@ flowchart LR
 | Role | Access |
 | --- | --- |
 | Student | View linked attendance, personal analytics and filtered exports |
-| Faculty | Manage student profiles, mark and edit attendance, read reports |
+| Faculty | Read the shared roster while assigned, mark and edit attendance and read reports for assigned courses only |
 | Administrator | Manage courses, link accounts, manage users and access staff reports |
 
 Public registration creates student accounts only. Staff access must be provisioned by an operator. Administrators should verify identity independently before using **Students → Link account** with a matching email. Email changes remove the link.
@@ -71,6 +71,18 @@ sh mvnw -B verify
 node --check attendance-ui/app.js
 node --test tests/reports.test.js
 ```
+
+Run `sh mvnw -B -DpostgresTests=true verify` with Docker to include PostgreSQL 16 Testcontainers. CI runs this on Java 17 and verifies both fresh installs and upgrades with existing attendance data.
+
+### Course access and reports
+
+An instructor registers first. An admin verifies the person and account, opens **Courses > Faculty**, enters the registered email and confirms the assignment. Linked student accounts cannot be promoted. After promotion the instructor signs in again. Removing the last assignment also revokes roster access. The directory is shared across courses because the system has no course enrollment table.
+
+Use zero-based `page` and `size` (1 to 100) on `/api/students/page`, `/api/courses/page`, `/api/reports/attendance` and `/api/reports/summary`. Directory searches accept `q`. Attendance accepts `date`, `status` and `courseId`. CSV export fetches every matching page.
+
+### Database upgrades
+
+Flyway applies versioned migrations before Hibernate validates the schema. For an existing Hibernate database only, back up and verify it matches V1 before enabling `SPRING_FLYWAY_BASELINE_ON_MIGRATE=true` for the first upgrade. Confirm V2 and V3 succeeded, then disable baselining. Empty databases start at V1 automatically.
 
 Use Node.js 22 or later for the reporting tests. The Java tests cover authentication, access boundaries, enrollment linking, attendance integrity, CORS and query counts. JavaScript tests cover data reconciliation, the read-only demo and CSV formatting.
 

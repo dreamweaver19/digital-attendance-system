@@ -36,6 +36,10 @@ public class CourseAccess {
         return users.assignedIds(SecurityContextHolder.getContext().getAuthentication().getName());
     }
 
+    public boolean hasAssignments() {
+        return faculty() && !assignedIds().isEmpty();
+    }
+
     public void check(Long courseId) {
         if (faculty() && !assignedIds().contains(courseId)) {
             throw new AccessDeniedException("Course not assigned");

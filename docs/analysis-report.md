@@ -21,7 +21,7 @@ The personal endpoints use the signed-in account and an explicit roster link. Th
 ## Deployment checklist and limits
 
 - Before upgrading an existing database, check for duplicate session keys and course references with no matching course. Resolve exceptions with the data owner. Back up the database and verify the new constraints after deployment.
-- For larger deployments, replace Hibernate schema updates with versioned migrations. Add PostgreSQL integration tests alongside H2 and measure query plans on realistic data.
-- The dashboard still downloads all authorized attendance rows. Add server-side pagination and bounded date ranges before using large class histories.
-- Faculty access currently spans the institution. Introduce course assignments and a verified enrollment workflow before using real student data.
+- Flyway manages the schema. CI exercises upgrades on PostgreSQL 16 with Testcontainers. Measure query plans with realistic data before scaling.
+- Directory and report tables use server pagination. CSV downloads and attendance selectors still collect multiple pages in memory.
+- Faculty can access attendance only for assigned courses. Assigned faculty share the student directory. Add verified course enrollment before restricting individual rosters.
 - Add retention rules, backups and account recovery before production use. The hosted demo uses temporary database hosting.

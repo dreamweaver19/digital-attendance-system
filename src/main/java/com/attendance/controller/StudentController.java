@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
+@PreAuthorize("hasRole('ADMIN') or @courseAccess.hasAssignments()")
 @RequestMapping("/api/students")
 @Tag(name = "Students", description = "Student profile management")
 public class StudentController {

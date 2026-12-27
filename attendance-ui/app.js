@@ -293,9 +293,11 @@ function localDate() {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 
-function attendancePath(summary = false) {
-  if (State.user?.role === 'STUDENT') return '/api/attendance/mine' + (summary ? '/summary' : '');
-  return '/api/attendance/' + (summary ? 'summary' : 'all');
+async function overview() {
+  if (!demo) return api('GET', '/api/reports/overview?today=' + localDate());
+  const summary = demo('GET', '/api/attendance/summary');
+  return { ...recordStats(demo('GET', '/api/attendance/all')), totalStudents: summary.length,
+    lowAttendanceStudents: summary.filter(s => s.lowAttendance).length };
 }
 
 function recordStats(records) {
@@ -321,15 +323,12 @@ async function loadDashboard() {
   });
 
   try {
-    const [records, summary] = await Promise.all([
-      api('GET', attendancePath()), api('GET', attendancePath(true)),
-    ]);
+    const [recent, stats] = await Promise.all([requestPage('attendance', 0, 12), overview()]);
     if (token !== State.token) return;
-    const stats = recordStats(records);
-    const firstCount = personal ? stats.totalPresent : summary.length;
-    const lastCount = personal ? stats.totalAbsent : summary.filter(s => s.lowAttendance).length;
-    document.getElementById('linkNotice').classList.toggle('hidden', !personal || summary.length > 0);
-    renderActivityFeed(records);
+    const firstCount = personal ? stats.totalPresent : stats.totalStudents;
+    const lastCount = personal ? stats.totalAbsent : stats.lowAttendanceStudents;
+    document.getElementById('linkNotice').classList.toggle('hidden', !personal || stats.totalStudents > 0);
+    renderActivityFeed(recent.items);
     animateNumber(document.getElementById('kpiStudentVal'), firstCount);
     animateNumber(document.getElementById('kpiRecordVal'), stats.totalAttendanceRecords);
 
@@ -427,20 +426,14 @@ function renderActivityFeed(records) {
 // =========================================================
 // STUDENTS
 // =========================================================
-async function loadStudents() {
-  showLoading('studentsTableBody', 7);
-  try {
-    State.students = await api('GET', '/api/students');
-    renderStudentsTable(State.students);
-  } catch (e) {
-    toast(e.message, 'error');
-  }
+function loadStudents(page = 0) {
+  return loadTable('students', page, renderStudentsTable, { q: document.getElementById('studentSearch').value });
 }
 
 function renderStudentsTable(students) {
   const tbody = document.getElementById('studentsTableBody');
   if (!students.length) {
-    tbody.innerHTML = `<tr><td colspan="7" class="table-empty">No students found. Click "Add Student" to get started.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="table-empty">No matching students.</td></tr>`;
     return;
   }
   tbody.innerHTML = students.map(s => `
@@ -557,31 +550,19 @@ document.getElementById('studentModalForm').addEventListener('submit', async (e)
 });
 
 // Student search
-document.getElementById('studentSearch').addEventListener('input', debounce(function() {
-  const q = this.value.toLowerCase();
-  const filtered = State.students.filter(s =>
-    s.name?.toLowerCase().includes(q) ||
-    s.email?.toLowerCase().includes(q) ||
-    s.rollNumber?.toLowerCase().includes(q)
-  );
-  renderStudentsTable(filtered);
-}, 200));
+document.getElementById('studentSearch').addEventListener('input', debounce(() => loadStudents(), 250));
 
 // =========================================================
 // ATTENDANCE
 // =========================================================
-async function loadAttendance() {
-  showLoading('attendanceTableBody', 6);
-  try {
-    State.attendance = [];
-    document.getElementById('exportCsv').disabled = true;
-    const [records, courses] = await Promise.all([api('GET', attendancePath()), api('GET', '/api/courses')]);
-    const names = new Map(courses.map(c => [c.id, c.name]));
-    State.attendance = records.map(r => ({ ...r, courseName: names.get(r.courseId) }));
-    applyAttendanceFilters();
-  } catch (e) {
-    toast(e.message, 'error');
-  }
+function historyFilters() {
+  return {date: document.getElementById('attendanceDateFilter').value,
+    status: document.getElementById('attendanceStatusFilter').value};
+}
+
+function loadAttendance(page = 0) {
+  document.getElementById('exportCsv').disabled = true;
+  return loadTable('attendance', page, renderAttendanceTable, historyFilters());
 }
 
 function renderAttendanceTable(records) {
@@ -609,24 +590,22 @@ function renderAttendanceTable(records) {
   lucide.createIcons();
 }
 
-// Filter attendance
-function filteredAttendance() {
-  const dateVal   = document.getElementById('attendanceDateFilter').value;
-  const statusVal = document.getElementById('attendanceStatusFilter').value;
-  let filtered = State.attendance;
-  if (dateVal)   filtered = filtered.filter(r => r.date === dateVal);
-  if (statusVal) filtered = filtered.filter(r => r.status === statusVal);
-  return filtered;
-}
-
-function applyAttendanceFilters() {
-  const rows = filteredAttendance();
-  document.getElementById('exportCsv').disabled = rows.length === 0;
-  renderAttendanceTable(rows);
-}
-
-document.getElementById('exportCsv').addEventListener('click', () => {
-  const rows = filteredAttendance();
+// Export the complete filtered result, independent of the visible page.
+document.getElementById('exportCsv').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  const filters = historyFilters();
+  const session = State.token;
+  button.disabled = true;
+  let rows;
+  try {
+    rows = await allPages(page => requestPage('attendance', page, 100, filters));
+    if (session !== State.token) return;
+  } catch (e) {
+    toast(e.message, 'error');
+    return;
+  } finally {
+    button.disabled = !State.attendance.length;
+  }
   if (!rows.length) return;
   const blob = new Blob(['\uFEFF', attendanceCsv(rows)], {type: 'text/csv;charset=utf-8'});
   const link = document.createElement('a');
@@ -636,8 +615,8 @@ document.getElementById('exportCsv').addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 });
 
-document.getElementById('attendanceDateFilter').addEventListener('change', applyAttendanceFilters);
-document.getElementById('attendanceStatusFilter').addEventListener('change', applyAttendanceFilters);
+document.getElementById('attendanceDateFilter').addEventListener('change', () => loadAttendance());
+document.getElementById('attendanceStatusFilter').addEventListener('change', () => loadAttendance());
 
 async function openMarkAttendanceModal() {
   State.editingAttendanceId = null;
@@ -716,8 +695,8 @@ async function populateStudentSelect(selectId) {
   const current = sel.value;
   sel.innerHTML = '<option value="">Select a student…</option>';
   try {
-    if (!State.students.length) State.students = await api('GET', '/api/students');
-    State.students.forEach(s => {
+    const students = await allPages(page => requestPage('students', page, 100));
+    students.forEach(s => {
       const opt = document.createElement('option');
       opt.value = s.id;
       opt.textContent = `${s.name} (${s.rollNumber || s.email})`;
@@ -732,8 +711,8 @@ async function populateCourseSelect(selectId) {
   const current = sel.value;
   sel.innerHTML = '<option value="">Select a course…</option>';
   try {
-    if (!State.courses.length) State.courses = await api('GET', '/api/courses');
-    State.courses.filter(c => c.active || State.editingAttendanceId).forEach(c => {
+    const courses = await allPages(page => requestPage('courses', page, 100));
+    courses.filter(c => c.active || State.editingAttendanceId).forEach(c => {
       const opt = document.createElement('option');
       opt.value = c.id;
       opt.textContent = `${c.code} — ${c.name}`;
@@ -746,20 +725,14 @@ async function populateCourseSelect(selectId) {
 // =========================================================
 // COURSES
 // =========================================================
-async function loadCourses() {
-  showLoading('coursesTableBody', 6);
-  try {
-    State.courses = await api('GET', '/api/courses');
-    renderCoursesTable(State.courses);
-  } catch (e) {
-    toast(e.message, 'error');
-  }
+function loadCourses(page = 0) {
+  return loadTable('courses', page, renderCoursesTable, { q: document.getElementById('courseSearch').value });
 }
 
 function renderCoursesTable(courses) {
   const tbody = document.getElementById('coursesTableBody');
   if (!courses.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="table-empty">No courses yet. Click "Add Course" to create one.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="table-empty">No matching courses available.</td></tr>`;
     return;
   }
   tbody.innerHTML = courses.map(c => `
@@ -771,6 +744,7 @@ function renderCoursesTable(courses) {
       <td><span class="badge ${c.active ? 'badge-active' : 'badge-inactive'}">${c.active ? 'Active' : 'Inactive'}</span></td>
       <td>
         <div class="table-actions">
+          <button class="btn btn-secondary btn-sm" onclick="openFaculty(${c.id})">Faculty</button>
           <button class="btn btn-secondary btn-sm" onclick="openEditCourse(${c.id})">
             <i data-lucide="pencil"></i>
           </button>
@@ -855,29 +829,15 @@ document.getElementById('courseModalForm').addEventListener('submit', async (e) 
 });
 
 // Course search
-document.getElementById('courseSearch').addEventListener('input', debounce(function() {
-  const q = this.value.toLowerCase();
-  const filtered = State.courses.filter(c =>
-    c.name?.toLowerCase().includes(q) ||
-    c.code?.toLowerCase().includes(q) ||
-    c.department?.toLowerCase().includes(q)
-  );
-  renderCoursesTable(filtered);
-}, 200));
+document.getElementById('courseSearch').addEventListener('input', debounce(() => loadCourses(), 250));
 
 // =========================================================
 // ANALYTICS
 // =========================================================
-async function loadAnalytics() {
-  showLoading('summaryTableBody', 8);
+async function loadAnalytics(page = 0) {
   try {
-    const [summary, stats] = await Promise.all([
-      api('GET', attendancePath(true)),
-      api('GET', attendancePath()).then(recordStats),
-    ]);
-
-    renderSummaryTable(summary);
-
+    await loadTable('summary', page, renderSummaryTable);
+    const stats = await overview();
     if (stats) {
       renderBarChart(stats);
       renderPieChart(stats);
@@ -1066,6 +1026,7 @@ function closeCmdPalette() {
 function renderCmdResults(query) {
   const q = query.toLowerCase();
   const filtered = cmdCommands.filter(c => {
+    if (State.user?.role === 'FACULTY' && c.action === openAddStudent) return false;
     if (demo && [openAddStudent, openMarkAttendanceModal, openAddCourse].includes(c.action)) return false;
     if (State.user?.role !== 'ADMIN' && c.label === 'Add Course') return false;
     if (State.user?.role === 'STUDENT' && ['Go to Students', 'Add Student', 'Mark Attendance'].includes(c.label)) return false;
@@ -1222,6 +1183,7 @@ function init() {
   initAuth();
   initSettings();
   wireEvents();
+  initPages();
 
   // Auto-login if token exists
   if (demo) document.getElementById('demoBanner').hidden = false;

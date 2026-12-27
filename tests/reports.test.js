@@ -40,3 +40,25 @@ test('CSV exports exactly the supplied subset', () => {
   assert.equal(csv.trim().split('\r\n').length, absent.length + 1);
   assert.ok(!csv.includes('"PRESENT"'));
 });
+
+const { demoPage, livePageUrl, allPages } = require('../attendance-ui/pages.js');
+
+test('attendance filters apply before paging, including the partial last page', () => {
+  const absent = rows.filter(r => r.status === 'ABSENT');
+  const page = demoPage('attendance', rows, 1, 10, { status: 'ABSENT' });
+  assert.equal(page.total, 15);
+  assert.deepEqual(page.items, absent.slice(10));
+  const date = absent[0].date;
+  assert.deepEqual(demoPage('attendance', rows, 0, 25, {date, status:'ABSENT'}).items,
+    absent.filter(r => r.date === date));
+});
+
+test('live page URLs encode directory searches and omit unset filters', () => {
+  assert.equal(livePageUrl('students', 1, 25, {q:'A & B', date:''}),
+    '/api/students/page?page=1&size=25&q=A+%26+B');
+});
+
+test('export collects every page and handles empty searches', async () => {
+  assert.deepEqual(await allPages(i => demoPage('attendance', rows, i, 100, {})), rows);
+  assert.deepEqual(await allPages(i => demoPage('students', [], i, 10, {})), []);
+});

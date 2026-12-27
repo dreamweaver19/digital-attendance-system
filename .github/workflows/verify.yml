@@ -17,5 +17,5 @@ jobs:
         with:
           node-version: '22'
       - run: sh mvnw -B -DpostgresTests=true verify
-      - run: node --check attendance-ui/app.js
+      - run: for file in attendance-ui/*.js; do node --check "$file" || exit 1; done
       - run: node --test tests/reports.test.js

@@ -701,6 +701,33 @@
       </form>
     </div>
 
+    <div class="modal hidden" id="facultyModal" role="dialog" aria-modal="true" aria-labelledby="facultyTitle">
+      <div class="modal-header">
+        <h3 id="facultyTitle">Course faculty</h3>
+        <button class="modal-close-btn" data-close-modal="facultyModal" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <form id="facultyForm">
+        <div class="modal-body">
+          <p id="facultyList" aria-live="polite"></p>
+          <div class="field-group">
+            <label for="facultyEmail">Registered instructor email</label>
+            <div class="input-wrapper"><i data-lucide="mail" class="input-icon"></i>
+              <input id="facultyEmail" type="email" required placeholder="instructor@example.com" />
+            </div>
+          </div>
+          <label class="verify-faculty"><input id="facultyConfirm" type="checkbox" required />
+            I verified this instructor’s identity. Grant faculty access to this course and read access to the student directory.
+          </label>
+          <p class="faculty-help">New instructors must register first and sign in again after assignment. Linked student accounts are ineligible.</p>
+          <div id="facultyError" role="alert" class="modal-error hidden"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="facultyModal">Close</button>
+          <button class="btn btn-primary" id="assignInstructor">Assign instructor</button>
+        </div>
+      </form>
+    </div>
+
     <!-- Add / Edit Course Modal -->
     <div class="modal hidden" id="courseModal" role="dialog" aria-modal="true" aria-labelledby="courseModalTitle">
       <div class="modal-header">
@@ -804,6 +831,8 @@
     </div>
 
     <script src="./reports.js"></script>
+    <script src="./pages.js"></script>
+    <script src="./faculty.js"></script>
     <script src="./app.js"></script>
   </body>
 </html>

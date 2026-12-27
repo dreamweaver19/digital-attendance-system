@@ -180,6 +180,8 @@ class AttendanceAccessTest {
         call("DELETE", endpoint + "/" + signup.get("id").asLong(), admin, null, 204);
         em.flush();
         assertEquals(0, call("GET", "reports/attendance", teacher, null, 200).get("total").asInt());
+        call("GET", "students/page", teacher, null, 403);
+        call("GET", "students", teacher, null, 403);
         assertEquals(0, call("GET", "courses", teacher, null, 200).size());
         call("POST", "attendance/mark", teacher, format.formatted(id, first, 4, "LATE"), 403);
     }

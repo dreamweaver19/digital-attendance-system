@@ -69,3 +69,17 @@ test('roster queries keep the course filter across search pages', () => {
   assert.equal(livePageUrl('students', 0, 6, { q: '', courseId: null }),
     '/api/students/page?page=0&size=6');
 });
+
+test('a new account starts with no filters, searches or previous page state', () => {
+  const { resetViewFilters } = require('../attendance-ui/pages.js');
+  const fields = Object.fromEntries(['attendanceDateFilter', 'attendanceStatusFilter', 'studentSearch',
+    'courseSearch', 'searchInput', 'cmdInput', 'rosterSearch'].map(id => [id, {value: 'old'}]));
+  const select = {selectedIndex: 3}, output = {textContent: '11-20 of 30'}, next = {disabled: false};
+  const bar = {dataset: {page: '1'}, querySelector: key => ({select, output})[key], querySelectorAll: () => [next]};
+  resetViewFilters({getElementById: id => fields[id], querySelectorAll: () => [bar]});
+  for (const field of Object.values(fields)) assert.equal(field.value, '');
+  assert.equal(select.selectedIndex, 0);
+  assert.equal(bar.dataset.page, '0');
+  assert.equal(output.textContent, '');
+  assert.equal(next.disabled, true);
+});

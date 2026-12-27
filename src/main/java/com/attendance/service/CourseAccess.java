@@ -36,12 +36,26 @@ public class CourseAccess {
         return users.assignedIds(SecurityContextHolder.getContext().getAuthentication().getName());
     }
 
+    public boolean admin() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+    }
+
+    public List<Long> visibleCourseIds() {
+        if (faculty()) return assignedIds();
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_STUDENT"))) {
+            return students.enrolledCourseIds(auth.getName());
+        }
+        return List.of();
+    }
+
     public boolean hasAssignments() {
         return faculty() && !assignedIds().isEmpty();
     }
 
     public void check(Long courseId) {
-        if (faculty() && !assignedIds().contains(courseId)) {
+        if (!admin() && !visibleCourseIds().contains(courseId)) {
             throw new AccessDeniedException("Course not assigned");
         }
     }

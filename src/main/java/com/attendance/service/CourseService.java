@@ -52,7 +52,9 @@ public class CourseService {
 
     @Transactional(readOnly = true)
     public List<CourseResponse> getAllCourses() {
-        return (access.faculty() ? courseRepository.findAllById(access.assignedIds()) : courseRepository.findAll()).stream().map(this::toResponse).toList();
+        var visible = access.admin() ? courseRepository.findAll()
+                : courseRepository.findAllById(access.visibleCourseIds());
+        return visible.stream().map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
@@ -115,10 +117,10 @@ public class CourseService {
     @Transactional(readOnly = true)
     public ReportService.Window<CourseResponse> browse(String q, int page, int size) {
         ReportService.validate(page, size);
-        boolean faculty = access.faculty();
-        var ids = faculty ? access.assignedIds() : List.of(0L);
+        boolean restricted = !access.admin();
+        var ids = restricted ? access.visibleCourseIds() : List.of(0L);
         if (ids.isEmpty()) return new ReportService.Window<>(List.of(), page, size, 0);
-        var result = courseRepository.browse(q.trim(), faculty, ids, org.springframework.data.domain.PageRequest.of(page, size));
+        var result = courseRepository.browse(q.trim(), restricted, ids, org.springframework.data.domain.PageRequest.of(page, size));
         return new ReportService.Window<>(result.stream().map(this::toResponse).toList(), page, size, result.getTotalElements());
     }
 }

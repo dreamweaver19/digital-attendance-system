@@ -13,6 +13,12 @@ import java.util.Optional;
  */
 public interface StudentRepository extends JpaRepository<Student, Long> {
 
+    @Query("""
+        select c.id from Student s join s.enrollments c
+        where s.linkedUserId = (select u.id from User u where u.email = :email)
+        """)
+    List<Long> enrolledCourseIds(@Param("email") String email);
+
     Optional<Student> findByLinkedUserId(Long userId);
 
     Optional<Student> findByEmail(String email);

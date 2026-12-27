@@ -66,6 +66,20 @@ async function loadTable(kind, page, render, filters = {}) {
   }
 }
 
+function resetViewFilters(root = document) {
+  for (const id of ['attendanceDateFilter', 'attendanceStatusFilter', 'studentSearch',
+                    'courseSearch', 'searchInput', 'cmdInput', 'rosterSearch']) {
+    root.getElementById(id).value = '';
+  }
+  for (const bar of root.querySelectorAll('.page-controls')) {
+    bar.dataset.page = '0';
+    bar.querySelector('select').selectedIndex = 0;
+    bar.querySelector('output').textContent = '';
+    bar.querySelectorAll('button').forEach(button => button.disabled = true);
+  }
+  for (const key of Object.keys(requests)) delete requests[key];
+}
+
 function initPages() {
   const loaders = {students: loadStudents, courses: loadCourses, attendance: loadAttendance, summary: loadAnalytics};
   for (const [kind, load] of Object.entries(loaders)) {
@@ -81,4 +95,4 @@ function initPages() {
     bar.querySelector('select').onchange = () => load(0);
   }
 }
-if (typeof module !== 'undefined') module.exports = { demoPage, livePageUrl, allPages };
+if (typeof module !== 'undefined') module.exports = { demoPage, livePageUrl, allPages, resetViewFilters };

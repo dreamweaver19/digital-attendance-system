@@ -73,6 +73,53 @@ class AttendanceAccessTest {
     }
 
     @Test
+    void studentCatalogueRequiresBothAccountLinkAndCurrentEnrollment() throws Exception {
+        String admin = call("POST", "auth/login", null, """
+                {"email":"owner@example.com","password":"test-only-initial-password"}
+                """, 200).path("token").asText();
+        String student = call("POST", "auth/register", null, """
+                {"email":"catalogue@example.com","password":"TestOnly123"}
+                """, 201).path("token").asText();
+        long id = call("POST", "students", admin, """
+                {"name":"Catalogue Student","email":"catalogue@example.com"}
+                """, 201).path("id").asLong();
+        long mine = call("POST", "courses", admin, """
+                {"code":"ART","name":"Art","active":true}
+                """, 201).path("id").asLong();
+        long other = call("POST", "courses", admin, """
+                {"code":"BIO","name":"Biology","active":true}
+                """, 201).path("id").asLong();
+        String link = "students/" + id + "/account?linked=";
+        String enrollment = "admin/courses/" + mine + "/enrollments/" + id;
+        call("PUT", enrollment, admin, null, 204);
+        em.flush();
+        assertEquals(0, call("GET", "courses/page", student, null, 200).get("total").asInt());
+        call("GET", "courses/" + mine, student, null, 403);
+        call("PUT", link + "true", admin, null, 200);
+        em.flush();
+        assertEquals(2, call("GET", "courses/page", admin, null, 200).get("total").asInt());
+        for (String path : new String[]{"courses", "courses/active"}) {
+            var rows = call("GET", path, student, null, 200);
+            assertEquals(1, rows.size());
+            assertEquals(mine, rows.get(0).get("id").asLong());
+        }
+        var page = call("GET", "courses/page?size=1", student, null, 200);
+        assertEquals(1, page.get("total").asInt());
+        assertEquals(mine, page.at("/items/0/id").asLong());
+        assertEquals(0, call("GET", "courses/page?q=biology", student, null, 200).get("total").asInt());
+        call("GET", "courses/" + mine, student, null, 200);
+        call("GET", "courses/" + other, student, null, 403);
+        call("DELETE", enrollment, admin, null, 204);
+        em.flush();
+        assertTrue(call("GET", "courses", student, null, 200).isEmpty());
+        call("GET", "courses/" + mine, student, null, 403);
+        call("PUT", enrollment, admin, null, 204);
+        call("PUT", link + "false", admin, null, 200);
+        em.flush();
+        assertTrue(call("GET", "courses/active", student, null, 200).isEmpty());
+    }
+
+    @Test
     void onlyConfiguredBrowserOriginsPassPreflight() throws Exception {
         for (String origin : new String[]{"http://localhost:5173", "https://unlisted.example"}) {
             var result = mvc.perform(request(HttpMethod.OPTIONS, "/api/auth/login")

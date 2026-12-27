@@ -198,6 +198,7 @@ function initAuth() {
 }
 
 function enterApp() {
+  resetViewFilters();
   document.getElementById('loginPage').classList.add('hidden');
   document.getElementById('appShell').classList.remove('hidden');
 
@@ -230,6 +231,7 @@ function enterApp() {
 
 function logout() {
   if (demo) return location.replace('./');
+  resetViewFilters();
   for (const key of ['barChart', 'pieChart', 'donutChart']) {
     State[key]?.destroy();
     State[key] = null;

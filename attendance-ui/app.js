@@ -57,7 +57,7 @@ async function api(method, path, body = null) {
 
   if (!res.ok) {
     const msg = Object.values(data?.fieldErrors || {})[0] || data?.message || data?.error || `HTTP ${res.status}`;
-    throw new Error(msg);
+    throw Object.assign(new Error(msg), {status: res.status});
   }
 
   return data;

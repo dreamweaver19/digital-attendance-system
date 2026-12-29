@@ -36,7 +36,7 @@ test('registration, session switching, scoped bulk marking, history, CSV and rev
   await expect(p.getByText('No matching courses available.')).toBeVisible();
   await click(p,'Logout');
   const admin=(await call('POST','auth/login',{email:'admin@example.com',password:'E2E-isolated-account-123'})).token;
-  await call('POST','auth/register',{email:'teacher@example.com',password,name:'Teacher'},null,201);
+  const teacher=await call('POST','auth/register',{email:'teacher@example.com',password,name:'Teacher'},null,201);
   const course=async code=>(await call('POST','courses',{code,name:'Class '+code,active:true},admin,201)).id;
   const a=await course('BIO'), b=await course('HIS');
   const roster='admin/courses/'+a+'/';
@@ -100,6 +100,12 @@ test('registration, session switching, scoped bulk marking, history, CSV and rev
   await call('DELETE',roster+'enrollments/'+ids[0],null,admin,204);
   await click(p,'Courses');
   await expect(p.getByText('No matching courses available.')).toBeVisible();
+  await click(p,'Logout');
+  await call('DELETE',roster+'faculty/'+teacher.id,null,admin,204);
+  await login('teacher@example.com');
+  await click(p,'Students');
+  await expect(p.getByText('No roster access')).toBeVisible();
+  await expect(p.getByText('Another Learner')).toHaveCount(0);
 });
 
 test.describe('Portfolio', () => {

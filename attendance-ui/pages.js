@@ -64,6 +64,15 @@ async function loadTable(kind, page, render, filters = {}) {
   } catch (e) {
     if (ticket !== requests[kind] || session !== State.token) return;
     body.replaceChildren();
+    if (e.status === 403 && kind === 'students' && State.user?.role === 'FACULTY') {
+      State.students = [];
+      const cell = body.insertRow().insertCell();
+      cell.colSpan = 7;
+      cell.className = 'table-empty';
+      cell.textContent = 'A course assignment is required to view enrolled students. Contact your administrator.';
+      toolbar.querySelector('output').textContent = 'No roster access';
+      return;
+    }
     toolbar.querySelector('output').textContent = 'Unable to load records';
     toast(e.message, 'error');
   }

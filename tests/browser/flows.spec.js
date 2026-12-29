@@ -8,8 +8,6 @@ const click = (p,name) => button(p,name).click();
 const label = (p,name) => p.getByLabel(name,{exact:true});
 
 test.beforeEach(async ({page}) => {
-  // Exercise the standard browser download fallback in unattended Chromium.
-  await page.addInitScript(() => { window.showSaveFilePicker = undefined; });
   await page.route('https://unpkg.com/**',route=>route.fulfill({path:'node_modules/lucide/dist/umd/lucide.min.js',contentType:'application/javascript'}));
   await page.route('https://cdn.jsdelivr.net/**',route=>route.fulfill({path:'node_modules/chart.js/dist/chart.umd.js',contentType:'application/javascript'}));
   await page.route('https://fonts.**',route=>route.abort());

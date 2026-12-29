@@ -128,7 +128,8 @@ async function loadTrends() {
 
 async function exportMarks(filters, token) {
   const name = 'attendance-' + localDate() + '.csv';
-  const file = window.showSaveFilePicker ? await window.showSaveFilePicker({suggestedName:name}) : null;
+  // Small reports should download even in embedded browsers with a nonfunctional picker.
+  const file = State.attendanceTotal > 1000 && window.showSaveFilePicker ? await window.showSaveFilePicker({suggestedName:name}) : null;
   if (token !== State.token) return;
   const params = new URLSearchParams();
   for (const [key,value] of Object.entries(filters)) if (value) params.set(key,value);

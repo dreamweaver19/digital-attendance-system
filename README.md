@@ -95,7 +95,7 @@ node --check attendance-ui/app.js
 node --test tests/reports.test.js
 ```
 
-Run `sh mvnw -B -DpostgresTests=true verify` with Docker to include PostgreSQL 16 Testcontainers. CI runs this on Java 17 and verifies both fresh installs and upgrades with existing attendance data.
+Run `sh mvnw -B -DpostgresTests=true verify` with Docker to include PostgreSQL 16 Testcontainers. CI runs this on Java 17, repeats the database suite on PostgreSQL 17, and verifies both fresh installs and upgrades with existing attendance data.
 
 For the Chromium suite, run `npm ci`, `npx playwright install chromium`, then `CI=1 npm run e2e` after Maven verification. The suite starts its own API with an isolated in-memory database and a static server on ports 8080 and 5193. Stop any existing listeners first. Without CI it uses installed Chrome. GitHub Actions also publishes the JaCoCo HTML report.
 
@@ -111,7 +111,7 @@ Admins open **Courses > Roster**, clear **Show enrolled students only**, search 
 
 Use `PUT` or `DELETE /api/admin/courses/{courseId}/enrollments/{studentId}` to manage membership. Filter `/api/students/page` by `courseId` for one roster.
 
-Use zero-based `page` and `size` (1 to 100) on `/api/students/page`, `/api/courses/page`, `/api/reports/attendance` and `/api/reports/summary`. Directory searches accept `q`. Attendance accepts `date`, `status` and `courseId`. The API streams filtered CSV. Browsers supporting the file picker write directly to disk. Others buffer the download. The offline demo exports its local rows.
+Use zero-based `page` and `size` (1 to 100) on `/api/students/page`, `/api/courses/page`, `/api/reports/attendance` and `/api/reports/summary`. Directory searches accept `q`. Attendance accepts `date`, `status` and `courseId`. The API streams filtered CSV. Reports of up to 1,000 marks download directly. Larger exports stream to disk through the native file picker where supported, with a buffered fallback elsewhere. The offline demo exports its local rows.
 
 ### Database upgrades
 

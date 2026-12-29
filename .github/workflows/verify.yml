@@ -27,3 +27,5 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+      - name: Verify PostgreSQL 17 compatibility
+        run: sh mvnw -B -DpostgresTests=true -DpostgresImage=postgres:17-alpine -Dtest=PostgresTest test

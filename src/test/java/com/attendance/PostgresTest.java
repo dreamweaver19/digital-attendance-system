@@ -17,7 +17,8 @@ import static org.junit.jupiter.api.Assertions.*;
 @EnabledIfSystemProperty(named = "postgresTests", matches = "true")
 class PostgresTest extends AttendanceAccessTest {
     @Container
-    static final PostgreSQLContainer<?> database = new PostgreSQLContainer<>("postgres:16-alpine");
+    static final PostgreSQLContainer<?> database = new PostgreSQLContainer<>(
+            System.getProperty("postgresImage", "postgres:16-alpine"));
 
     @DynamicPropertySource
     static void databaseProperties(DynamicPropertyRegistry registry) {

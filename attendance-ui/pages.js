@@ -57,7 +57,10 @@ async function loadTable(kind, page, render, filters = {}) {
     toolbar.dataset.page = page;
     toolbar.querySelector('.prev').disabled = page === 0;
     toolbar.querySelector('.next').disabled = (page + 1) * size >= result.total;
-    if (kind === 'attendance') document.getElementById('exportCsv').disabled = !result.total;
+    if (kind === 'attendance') {
+      State.attendanceTotal = result.total;
+      document.getElementById('exportCsv').disabled = !result.total;
+    }
   } catch (e) {
     if (ticket !== requests[kind] || session !== State.token) return;
     body.replaceChildren();

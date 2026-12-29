@@ -7,7 +7,7 @@ const env = {
   DATABASE_URL:'jdbc:h2:mem:playwright;DB_CLOSE_DELAY=-1', DATABASE_DRIVER:'org.h2.Driver',
   DATABASE_USERNAME:'sa', DATABASE_PASSWORD:'', JPA_DIALECT:'org.hibernate.dialect.H2Dialect',
   INITIAL_ADMIN_EMAIL:'admin@example.com', INITIAL_ADMIN_PASSWORD:'E2E-isolated-account-123',
-  CORS_ALLOWED_ORIGINS:site, SQL_INIT_MODE:'never', RESEND_API_KEY:'', MAIL_FROM:''
+  CORS_ALLOWED_ORIGINS:site, SQL_INIT_MODE:'never', RESEND_API_KEY:'', BREVO_API_KEY:'', MAIL_FROM:''
 };
 module.exports = defineConfig({
   testDir:'./tests/browser',workers:1,timeout:90000,

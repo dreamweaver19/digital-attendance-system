@@ -607,26 +607,14 @@ document.getElementById('exportCsv').addEventListener('click', async event => {
   const filters = historyFilters();
   const session = State.token;
   button.disabled = true;
-  let blob;
   try {
-    if (!demo) {
-      await exportMarks(filters, session);
-      return;
-    }
-    const rows = await allPages(page => requestPage('attendance', page, 100, filters));
-    if (!rows.length || session !== State.token) return;
-    blob = new Blob(['\uFEFF', attendanceCsv(rows)], {type: 'text/csv;charset=utf-8'});
+    await exportMarks(filters, session);
   } catch (e) {
     if (e.name !== 'AbortError') toast(e.message, 'error');
     return;
   } finally {
     button.disabled = !State.attendance.length;
   }
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = 'attendance-' + localDate() + '.csv';
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 });
 
 document.getElementById('attendanceDateFilter').addEventListener('change', () => loadAttendance());

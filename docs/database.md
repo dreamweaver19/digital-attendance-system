@@ -47,7 +47,9 @@ A recovery cutover is separate. Restrict writes, reconcile newer changes and res
 
 ## Independent backups
 
-The scheduled snapshots remain in the same database and protect against accidental data changes. Loss of the entire project would also remove them. Keep separate encrypted backups for disaster recovery.
+The scheduled snapshots remain in the same database. Loss of the entire project would also remove them. The hosted installation additionally uses a separate local job to encrypt a custom PostgreSQL dump with AES-256-GCM before uploading it to private Google Drive. The account-specific job, credentials and recovery key are outside this repository. Keep an offline copy of the key separate from the backup destination. The computer must be online and the local scheduler and Drive connection available.
+
+A provider-specific column option named `pg_attver` may be unsupported on stock PostgreSQL. During a local rehearsal, strip only its individual ALTER COLUMN directives from pre-data DDL. Preserve data and post-data constraints. Keep the original encrypted archive unchanged.
 
 
 Use a protected PostgreSQL service file and password file with restricted permissions. Run pg_dump with a compatible client and store backups in encrypted storage outside the host. Rehearse restoration in a separate empty database with a distinct service entry.

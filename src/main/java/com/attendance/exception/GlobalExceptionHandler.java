@@ -104,6 +104,11 @@ public class GlobalExceptionHandler {
     // Catch-all
     // -------------------------------------------------------------------------
 
+    @ExceptionHandler(com.attendance.service.AccountMail.DeliveryUnavailable.class)
+    public ResponseEntity<ApiError> handleUnavailableMail() {
+        return build(HttpStatus.SERVICE_UNAVAILABLE, "Email is temporarily unavailable. Please try again later.", null);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleGeneral(Exception ex) {
         log.error("Unhandled exception: {}", ex.getMessage(), ex);

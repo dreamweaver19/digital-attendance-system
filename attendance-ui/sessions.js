@@ -132,11 +132,26 @@ async function exportMarks(filters, token) {
   const stream = State.attendanceTotal > 1000 && field('streamCsv').checked && window.showSaveFilePicker;
   const file = stream ? await window.showSaveFilePicker({suggestedName:name}) : null;
   if (token !== State.token) return;
-  const params = new URLSearchParams();
-  for (const [key,value] of Object.entries(filters)) if (value) params.set(key,value);
-  const response = await fetch(Config.apiBase + '/api/reports/export?' + params,
-    {headers:{Authorization:'Bearer ' + token}});
-  if (!response.ok || token !== State.token) throw new Error('Could not export attendance. Sign in again.');
+  let response;
+  if (demo) {
+    let page = 0;
+    const encoder = new TextEncoder();
+    response = new Response(new ReadableStream({
+      async pull(controller) {
+        const result = await requestPage('attendance', page, 100, filters);
+        const csv = (page === 0 ? '\uFEFF' : '') + attendanceCsv(result.items, page === 0);
+        controller.enqueue(encoder.encode(csv));
+        page++;
+        if (!result.items.length || page * 100 >= result.total) controller.close();
+      }
+    }), {headers:{'Content-Type':'text/csv;charset=utf-8'}});
+  } else {
+    const params = new URLSearchParams();
+    for (const [key,value] of Object.entries(filters)) if (value) params.set(key,value);
+    response = await fetch(Config.apiBase + '/api/reports/export?' + params,
+      {headers:{Authorization:'Bearer ' + token}});
+    if (!response.ok || token !== State.token) throw new Error('Could not export attendance. Sign in again.');
+  }
   if (file) {
     const writer = await file.createWritable();
     if (token !== State.token) {
@@ -144,6 +159,7 @@ async function exportMarks(filters, token) {
       return;
     }
     await response.body.pipeTo(writer);
+    toast('CSV saved to disk', 'success');
   } else {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(await response.blob());

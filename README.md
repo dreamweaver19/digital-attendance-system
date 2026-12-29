@@ -103,7 +103,7 @@ For the Chromium suite, run `npm ci`, `npx playwright install chromium`, then `C
 
 ### Account security
 
-Changing a password invalidates existing sessions. Verification and recovery require both `RESEND_API_KEY` and `MAIL_FROM`. Leave both unset to disable delivery. MailTest captures codes in memory with a mock and checks purpose and single use without sending mail. An email confirmation never grants staff privileges or automatically links a student.
+Changing a password invalidates existing sessions. For verification and recovery, set `MAIL_FROM` to a bare verified sender address and set `BREVO_API_KEY` in the hosting environment. Resend remains available through `RESEND_API_KEY` when Brevo is unset. Use only one provider. Leave both keys unset to disable delivery. The readiness flag checks configuration only. A provider failure discards the pending code. No test messages are sent by CI. MailTest captures codes in memory with a mock and checks purpose and single use without sending mail. An email confirmation never grants staff privileges or automatically links a student.
 
 ### Course access and reports
 
@@ -113,7 +113,7 @@ Admins open **Courses > Roster**, clear **Show enrolled students only**, search 
 
 Use `PUT` or `DELETE /api/admin/courses/{courseId}/enrollments/{studentId}` to manage membership. Filter `/api/students/page` by `courseId` for one roster.
 
-Use zero-based `page` and `size` (1 to 100) on `/api/students/page`, `/api/courses/page`, `/api/reports/attendance` and `/api/reports/summary`. Directory searches accept `q`. Attendance accepts `date`, `status` and `courseId`. The API streams filtered CSV. The default CSV download works at any size that fits browser memory. For more than 1,000 matches, supported browsers also offer **Stream CSV to disk** to avoid buffering the file. Leave this unchecked in embedded browsers that block native pickers. The offline demo exports its local rows.
+Use zero-based `page` and `size` (1 to 100) on `/api/students/page`, `/api/courses/page`, `/api/reports/attendance` and `/api/reports/summary`. Directory searches accept `q`. Attendance accepts `date`, `status` and `courseId`. The API streams filtered CSV. The default CSV download works at any size that fits browser memory. For more than 1,000 matches, supported browsers also offer **Stream CSV to disk** to avoid buffering the file. Leave this unchecked in embedded browsers that block native pickers. The large demo also supports this option. It writes 100 records at a time through the same file stream as the API. To test manually, open the large demo in desktop Chrome or Edge, choose Attendance, check Stream CSV to disk, click Export CSV and choose a new file. Compare the saved file with the standard download and confirm 1,200 marks. Changing the filter resets the checkbox.
 
 ### Database upgrades
 

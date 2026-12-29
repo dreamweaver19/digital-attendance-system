@@ -1,15 +1,15 @@
 'use strict';
 
 // Pure reporting functions shared by the static dashboard and the Node tests.
-function attendanceCsv(rows) {
+function attendanceCsv(rows, includeHeader = true) {
   function cell(value) {
     let text = String(value ?? '');
     if (/^\s*[=+@-]|^[\t\r\n]/.test(text)) text = "'" + text;
     return '"' + text.replaceAll('"', '""') + '"';
   }
   const data = rows.map(r => [r.studentName, r.date, r.courseName || 'Course #' + r.courseId, r.status, r.remarks, r.period || 1]);
-  return [['Student', 'Date', 'Course', 'Status', 'Remarks', 'Period'], ...data]
-    .map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
+  if (includeHeader) data.unshift(['Student', 'Date', 'Course', 'Status', 'Remarks', 'Period']);
+  return data.map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
 }
 
 function sampleData(today, large = false) {

@@ -14,7 +14,7 @@ Run `sh mvnw -Dtest=ReportQueryTest test` and look for the statement count. The 
 
 ## Attendance rules
 
-A session is identified by student, course and calendar date. A second class for the same course on that day would require a period or session ID. Changing status, date or remarks preserves the student and course. A unique key handles concurrent inserts. A course foreign key and explicit service checks preserve history.
+A session is identified by course, calendar date and period. A student can have one mark per session. V5 assigns existing records to period 1 and starts an audit trail for new writes. Changing status, date or remarks preserves the student and course. A unique key handles concurrent inserts. A course foreign key and explicit service checks preserve history.
 
 The personal endpoints use the signed-in account and an explicit roster link. The public demo uses the same rendering functions with fictional rows and a separate in-browser data source. It never forwards demo operations to the API.
 
@@ -22,6 +22,6 @@ The personal endpoints use the signed-in account and an explicit roster link. Th
 
 - Before upgrading an existing database, check for duplicate session keys and course references with no matching course. Resolve exceptions with the data owner. Back up the database and verify the new constraints after deployment.
 - Flyway manages the schema. CI exercises upgrades on PostgreSQL 16 with Testcontainers. Measure query plans with realistic data before scaling.
-- Directory and report tables use server pagination. CSV downloads and attendance selectors still collect multiple pages in memory.
+- Directory and report tables use server pagination. CSV streams from the API with a buffered browser fallback. Course searches return up to 100 matches. Bulk marking loads up to 500 enrolled students.
 - Faculty can access attendance only for assigned courses. An admin must enroll students explicitly. Attendance history never grants access. Removing enrollment hides course records from faculty without deleting them.
-- Add retention rules, backups and account recovery before production use. The hosted demo uses temporary database hosting.
+- Define data retention, schedule encrypted backups and rehearse restoration before using real student data. Password recovery stays off until a sender is configured.

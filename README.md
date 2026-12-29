@@ -1,10 +1,16 @@
 # AttendIQ — Digital Attendance System
 
+[![Verify AttendIQ](https://github.com/dreamweaver19/digital-attendance-system/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/dreamweaver19/digital-attendance-system/actions/workflows/verify.yml)
+
 [Explore the demo](https://attendiq-dreamweaver19.onrender.com/?demo=1) · [Sign in](https://attendiq-dreamweaver19.onrender.com/) · [API reference](https://digital-attendance-system-597m.onrender.com/swagger-ui.html) · [Engineering notes](docs/analysis-report.md)
 
 AttendIQ helps faculty record attendance by course and identify students below 75%. Students see their own records after an administrator verifies and links their account.
 
 **Try it in a minute.** Open the read-only demo, choose **Attendance → Absent**, and export the 15 matching rows. Open **Analytics** to compare the four statuses and find two students below the threshold. The demo generates 120 fictional records across 12 students and three courses in your browser. It requires no login or API connection.
+
+[Watch the desktop and mobile walkthrough](docs/walkthrough.mp4)
+
+<img src="docs/desktop.jpg" width="74%" alt="Attendance dashboard with course statistics and recent records"> <img src="docs/mobile.jpg" width="22%" alt="Mobile overview of the same demo">
 
 ## How it works
 
@@ -26,10 +32,27 @@ flowchart LR
 
 Public registration creates student accounts only. Staff access must be provisioned by an operator. Administrators should verify identity independently before using **Students → Link account** with a matching email. Email changes remove the link.
 
+### Relationships
+
+```mermaid
+erDiagram
+    USERS |o--o| STUDENTS : links
+    USERS ||--o{ FACULTY_COURSES : teaches
+    COURSES ||--o{ FACULTY_COURSES : assigns
+    STUDENTS ||--o{ COURSE_ENROLLMENTS : joins
+    COURSES ||--o{ COURSE_ENROLLMENTS : contains
+    COURSES ||--o{ CLASS_SESSIONS : schedules
+    CLASS_SESSIONS ||--o{ ATTENDANCE : records
+    STUDENTS ||--o{ ATTENDANCE : receives
+    ATTENDANCE ||--o{ ATTENDANCE_AUDIT : tracks
+    USERS ||--o{ ATTENDANCE_AUDIT : changes
+    USERS ||--o{ ACCOUNT_CODES : requests
+```
+
 ### Engineering highlights
 
 - **Report queries.** A grouped left join keeps students with zero records in the report. For 50 students and 196 marks, the summary service went from **251 prepared SQL statements to 1** in an H2 integration test. [See the test](src/test/java/com/attendance/ReportQueryTest.java).
-- **Data integrity.** A database constraint enforces one mark per student, course and date. The API also checks for inactive courses, conflicting edits and deletions that would orphan records.
+- **Data integrity.** A database constraint enforces one mark per student, course, date and period (1 to 24). Earlier marks use period 1. Mark class saves up to 500 enrolled students in one transaction. History shows the actor, changes and optional reason for corrections. The API also checks for inactive courses, conflicting edits and deletions that would orphan records.
 - **Reporting.** Date and status filters apply to the table and CSV export. The attendance rate counts Present divided by all recorded sessions. Late and Excused have separate counts. Students without records do not trigger a low-attendance warning.
 
 ## Local development
@@ -74,6 +97,12 @@ node --test tests/reports.test.js
 
 Run `sh mvnw -B -DpostgresTests=true verify` with Docker to include PostgreSQL 16 Testcontainers. CI runs this on Java 17 and verifies both fresh installs and upgrades with existing attendance data.
 
+For the Chromium suite, run `npm ci`, `npx playwright install chromium`, then `CI=1 npm run e2e` after Maven verification. The suite starts its own API with an isolated in-memory database and a static server on ports 8080 and 5193. Stop any existing listeners first. Without CI it uses installed Chrome. GitHub Actions also publishes the JaCoCo HTML report.
+
+### Account security
+
+Changing a password invalidates existing sessions. Verification and recovery require both `RESEND_API_KEY` and `MAIL_FROM`. Leave both unset to disable delivery. MailTest captures codes in memory with a mock and checks purpose and single use without sending mail. An email confirmation never grants staff privileges or automatically links a student.
+
 ### Course access and reports
 
 An instructor registers first. An admin verifies the person and account, opens **Courses > Faculty**, enters the registered email and confirms the assignment. Linked student accounts cannot be promoted. After promotion the instructor signs in again. Removing the last assignment also revokes roster access. Faculty see the union of their assigned rosters. Each attendance record requires both a course assignment and a current enrollment in that same course.
@@ -82,14 +111,14 @@ Admins open **Courses > Roster**, clear **Show enrolled students only**, search 
 
 Use `PUT` or `DELETE /api/admin/courses/{courseId}/enrollments/{studentId}` to manage membership. Filter `/api/students/page` by `courseId` for one roster.
 
-Use zero-based `page` and `size` (1 to 100) on `/api/students/page`, `/api/courses/page`, `/api/reports/attendance` and `/api/reports/summary`. Directory searches accept `q`. Attendance accepts `date`, `status` and `courseId`. CSV export fetches every matching page.
+Use zero-based `page` and `size` (1 to 100) on `/api/students/page`, `/api/courses/page`, `/api/reports/attendance` and `/api/reports/summary`. Directory searches accept `q`. Attendance accepts `date`, `status` and `courseId`. The API streams filtered CSV. Browsers supporting the file picker write directly to disk. Others buffer the download. The offline demo exports its local rows.
 
 ### Database upgrades
 
-Flyway applies versioned migrations before Hibernate validates the schema. For an existing Hibernate database only, back up and verify it matches V1 before enabling `SPRING_FLYWAY_BASELINE_ON_MIGRATE=true` for the first upgrade. Confirm all migrations through V4 succeeded, then disable baselining. Empty databases start at V1 automatically.
+Flyway applies versioned migrations before Hibernate validates the schema. For an existing Hibernate database only, back up and verify it matches V1 before enabling `SPRING_FLYWAY_BASELINE_ON_MIGRATE=true` for the first upgrade. Confirm all migrations through V5 succeeded, then disable baselining. Empty databases start at V1 automatically.
 
 Use Node.js 22 or later for the reporting tests. The Java tests cover authentication, access boundaries, enrollment linking, attendance integrity, CORS and query counts. JavaScript tests cover data reconciliation, the read-only demo and CSV formatting.
 
 ## Deployment
 
-Render serves the static files from `attendance-ui/` and builds the Spring Boot service from the root Dockerfile. The API connects to PostgreSQL using JDBC. The hosted API may take time to wake up. The read-only demo remains independent of the database.
+Render serves the static files from `attendance-ui/` and builds the Spring Boot service from the root Dockerfile. The API connects to PostgreSQL using JDBC. See [database operations](docs/database.md) for migration and recovery. The hosted API may take time to wake up. The read-only demo remains independent of the database.

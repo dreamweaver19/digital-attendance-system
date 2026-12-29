@@ -13,7 +13,7 @@
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-    <link rel="stylesheet" href="./styles.css?v=6" />
+    <link rel="stylesheet" href="./styles.css?v=9" />
   </head>
 
   <body>
@@ -166,8 +166,9 @@
       <div class="main-content">
 
         <div class="demo-banner" hidden id="demoBanner">
-          <span>Read-only demo · Sample data</span>
-          <a href="./">Exit demo</a>
+          <span id="sampleLabel">Read-only demo · Sample data</span>
+          <a id="sampleSize" href="?demo=large">Try 1,200 marks</a>
+            <a href="./">Exit demo</a>
         </div>
         <!-- Topbar -->
         <header class="topbar">
@@ -364,6 +365,7 @@
                 </div>
               </div>
             </div>
+            <label id="streamChoice" hidden><input type="checkbox" id="streamCsv"> Stream CSV to disk</label>
             <button class="btn btn-secondary" id="exportCsv" disabled>
               <i data-lucide="download"></i> Export CSV
             </button>
@@ -885,10 +887,10 @@
       <div class="cmd-results" id="cmdResults"></div>
     </div>
 
-    <script src="./reports.js?v=6"></script>
-    <script src="./pages.js?v=8"></script>
+    <script src="./reports.js?v=9"></script>
+    <script src="./pages.js?v=9"></script>
     <script src="./faculty.js?v=4"></script>
-    <script src="./sessions.js?v=7"></script>
-    <script src="./app.js?v=8"></script>
+    <script src="./sessions.js?v=9"></script>
+    <script src="./app.js?v=9"></script>
   </body>
 </html>

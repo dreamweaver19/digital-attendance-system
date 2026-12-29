@@ -1354,6 +1354,8 @@ body:not([data-role="ADMIN"]) :is(#openAddCourseBtn, #coursesTableBody .table-ac
   display: flex; align-items: center; justify-content: space-between;
   background: #123f42; color: #e6fffb; padding: 10px 20px; font-size: .84rem;
 }
+.demo-banner:not([hidden]) { flex-wrap:wrap; gap:6px 16px; }
+#streamChoice:not([hidden]) { display:flex; align-items:center; gap:6px; font-size:.85rem; }
 .demo-banner a { color: #92ffeb; font-weight: 600; }
 body[data-role="DEMO"] :is(.table-actions, #openAddStudentBtn, #openMarkAttendanceBtn,
   #quickMarkBtn, #systemLabel, [data-view="settings"], .table-panel th:last-child, .table-panel td:last-child:not([colspan])) {

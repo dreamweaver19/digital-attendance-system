@@ -137,3 +137,82 @@ test('demo desktop and mobile',async ({page:p})=>{
   await pause();
 });
 });
+
+test('large demo exports 1,200 unique marks and respects filters from page two',async ({page:p})=>{
+  await p.goto('/?demo=1');
+  await p.getByRole('link',{name:'Try 1,200 marks'}).click();
+  await click(p,'Attendance');
+  await expect(p.getByText('1\u201310 of 1200')).toBeVisible();
+  await click(p,'Next');
+  await expect(p.getByText('11\u201320 of 1200')).toBeVisible();
+  const download = async () => {
+    const pending = p.waitForEvent('download');
+    await click(p,'Export CSV');
+    const csv=fs.readFileSync(await (await pending).path(),'utf8');
+    const [header,...rows]=csv.trimEnd().split('\r\n');
+    expect(header).toBe('\uFEFF"Student","Date","Course","Status","Remarks","Period"');
+    return rows;
+  };
+  const rows=await download();
+  expect(rows.length).toBe(1200);
+  expect(new Set(rows.map(r=>r.split(',').slice(0,3).join(','))).size).toBe(1200);
+  await label(p,'Filter by status').selectOption('ABSENT');
+  const absent=rows.filter(r=>r.includes('"ABSENT"'));
+  expect(absent.length).toBeGreaterThan(10);
+  await expect(p.getByText('1\u201310 of '+absent.length)).toBeVisible();
+  expect(await download()).toEqual(absent);
+});
+
+test('authenticated class export matches both direct download and streamed file', async ({page:p,request})=>{
+  test.setTimeout(150000);
+  const email='admin@example.com', secret='E2E-isolated-account-123';
+  const token=(await (await request.post(base+'auth/login',{data:{email,password:secret}})).json()).token;
+  const send=async(path,data,method='POST')=>{
+    const res=await request.fetch(base+path,{method,data,headers:{Authorization:'Bearer '+token}});
+    expect(res.ok(),path+' '+res.status()).toBeTruthy();
+    return res.status()===204 ? null : res.json();
+  };
+  const course=await send('courses',{name:'Large export',code:'VOL1200',active:true});
+  const marks=[];
+  for(let i=0;i<24;i++){
+    const s=await send('students',{name:'Volume '+i,email:'volume'+i+'@example.com'});
+    await send('admin/courses/'+course.id+'/enrollments/'+s.id,null,'PUT');
+    marks.push({studentId:s.id,status:i%2?'LATE':'PRESENT'});
+  }
+  for(let i=0;i<50;i++){
+    const date=new Date(Date.UTC(2025,0,1+i)).toISOString().slice(0,10);
+    expect((await send('attendance/bulk',{courseId:course.id,date,period:1,marks})).saved).toBe(24);
+  }
+  // Exercise the native picker contract without opening an OS dialog in CI.
+  await p.addInitScript(()=>{
+    window.showSaveFilePicker=async()=>({
+      createWritable:async()=>{
+        const chunks=[];
+        return new WritableStream({
+          write(data){chunks.push(data);},
+          async close(){window.savedReport=Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer()));}
+        });
+      }
+    });
+  });
+  await p.goto('/');
+  await label(p,'Email Address').fill(email);
+  await label(p,'Password').fill(secret);
+  await click(p,'Sign In');
+  await click(p,'Attendance');
+  const stream=label(p,'Stream CSV to disk');
+  await expect(stream).toBeVisible();
+  await expect(stream).not.toBeChecked();
+  const pending=p.waitForEvent('download');
+  await click(p,'Export CSV');
+  const contents=fs.readFileSync(await (await pending).path());
+  const volume=contents.toString('utf8').split('\r\n').filter(r=>r.includes('"Large export"'));
+  expect(volume.length).toBe(1200);
+  expect(new Set(volume).size).toBe(1200);
+  await stream.check();
+  await click(p,'Export CSV');
+  await p.waitForFunction(()=>!!window.savedReport);
+  expect(Buffer.from(await p.evaluate(()=>window.savedReport)).equals(contents)).toBe(true);
+  await label(p,'Filter by status').selectOption('LATE');
+  await expect(stream).toBeHidden();
+});

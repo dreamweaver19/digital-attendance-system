@@ -10,7 +10,45 @@ Use a dedicated PostgreSQL role and an empty private schema outside the Data API
 4. Check the per-table counts, the completion marker, migration history and service health. Before reopening writes, a failed cutover can be reverted by removing all three SPRING_DATASOURCE overrides and disabling ATTENDIQ_COPY. The original source remains intact.
 5. After verification, disable ATTENDIQ_COPY and ATTENDIQ_MAINTENANCE. Redeploy and smoke-test registration, login, enrollment, two periods, edits and restricted exports. Retire the old credentials after the recovery window. After new writes, reconcile changes before any rollback.
 
-## Backups
+## Scheduled backups on Supabase
+
+The hosted installation runs [the operator script](../ops/snapshots.sql) outside Flyway. It needs the project operator, pg_cron and the eleven-table cutover schema. Never run this as the browser or application role. On a new installation check the manifest, including the transfer marker, before scheduling. Update the manifest and foreign key checks as the schema evolves.
+
+| Job | UTC | Activity |
+| --- | --- | --- |
+| attendiq-nightly | 02:15 | Copy all tables at repeatable-read isolation, verify all values, preserve identity counters and rebuild foreign keys in a private schema. |
+| attendiq-restore-check | 02:25 | Restore the latest snapshot into a fresh schema, compare every table and validate foreign keys. Remove the rehearsal copy on success. |
+
+After successful verification the seven most recent verified snapshots are retained. Failed checks do not trigger pruning. Review missed runs, unverified copies and free disk space regularly. The scheduler requires a running project. The database operator can inspect recent runs with the following queries.
+
+```sql
+select j.jobname, d.start_time, d.end_time, d.status, d.return_message
+from cron.job j join cron.job_run_details d using(jobid)
+where j.jobname in ('attendiq-nightly','attendiq-restore-check')
+order by d.start_time desc limit 14;
+
+select snapshot, captured_at, verified_at, counts, fk_count
+from attendiq_ops.runs order by captured_at desc;
+
+select attendiq_ops.verify_latest();
+```
+
+For a manual recovery drill, use a new schema name with a 14-digit timestamp. First check that the source exists and has a verification time. The function refuses an existing destination. The rollback removes the rehearsal copy without touching the live schema.
+
+```sql
+begin;
+select attendiq_ops.copy_checked(
+  (select snapshot from attendiq_ops.runs where verified_at is not null order by captured_at desc limit 1),
+  ('aq_restore_' || to_char(clock_timestamp() at time zone 'UTC','YYYYMMDDHH24MISS'))::name);
+rollback;
+```
+
+A recovery cutover is separate. Restrict writes, reconcile newer changes and restore into an isolated database first. Reapply ownership, privileges and any application-specific policies before opening access. Invalidate sessions and outstanding account codes before resuming traffic. The operator job covers the current tables, their indexes, constraints and identities. It does not archive project settings, role definitions, external files or secrets.
+
+## Independent backups
+
+The scheduled snapshots remain in the same database and protect against accidental data changes. Loss of the entire project would also remove them. Keep separate encrypted backups for disaster recovery.
+
 
 Use a protected PostgreSQL service file and password file with restricted permissions. Run pg_dump with a compatible client and store backups in encrypted storage outside the host. Rehearse restoration in a separate empty database with a distinct service entry.
 

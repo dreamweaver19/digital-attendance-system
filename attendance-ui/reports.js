@@ -12,7 +12,7 @@ function attendanceCsv(rows) {
     .map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
 }
 
-function sampleData(today) {
+function sampleData(today, large = false) {
   const students = ['Aarav Sen', 'Maya Kapoor', 'Noor Khan', 'Rohan Patel', 'Isha Mehta', 'Dev Rao',
     'Leela Shah', 'Aditi Singh', 'Zoya Das', 'Neil Kumar', 'Anya Jain', 'Kabir Bose'].map((name, i) => ({
     id: i + 1, name, rollNumber: 'CS-' + (101 + i), email: 'sample' + (i + 1) + '@example.com',
@@ -22,7 +22,7 @@ function sampleData(today) {
     id: i + 1, name, code: 'CS' + (201 + i), department: 'Computer Science', credits: 4, active: true
   }));
   const records = [];
-  for (let day = 0; day < 10; day++) {
+  for (let day = 0; day < (large ? 100 : 10); day++) {
     const date = new Date(today + 'T00:00:00Z');
     date.setUTCDate(date.getUTCDate() - day);
     const course = courses[day % courses.length];

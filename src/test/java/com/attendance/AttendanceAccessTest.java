@@ -375,4 +375,52 @@ class AttendanceAccessTest {
         call("POST","auth/login",null,credentials,401);
         call("POST","auth/login",null,credentials.replace("Original","Replacement"),200);
     }
+
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @Test
+    void largeStudentExportSpansFetchWindowsWithoutLeakingAnotherStudent() throws Exception {
+        var account = call("POST","auth/register",null,
+            """
+            {"email":"volume@example.com","password":"TestOnlyPass123!","name":"CSV Learner"}
+            """,201);
+        jdbc.update("insert into students(name,email,linked_user_id) values ('CSV Learner','volume@example.com',?)",
+                account.path("id").asLong());
+        jdbc.update("insert into students(name,email) values ('Outside','other-export@example.com')");
+        jdbc.update("insert into courses(name,code,active) values ('History','CSV1200',true)");
+        long course = jdbc.queryForObject("select id from courses where code='CSV1200'",Long.class);
+        long learner = jdbc.queryForObject("select id from students where email='volume@example.com'",Long.class);
+        long other = jdbc.queryForObject("select id from students where email='other-export@example.com'",Long.class);
+        var sessions = new java.util.ArrayList<Object[]>();
+        var marks = new java.util.ArrayList<Object[]>();
+        for (int i=0; i<1200; i++) {
+            var date = java.time.LocalDate.of(2025,12,31).minusDays(i/12);
+            int period = i%12+1;
+            sessions.add(new Object[]{course,date,period});
+            marks.add(new Object[]{learner,course,date,period,i%4==0?"ABSENT":"PRESENT","row-"+i});
+        }
+        marks.add(new Object[]{other,course,sessions.get(0)[1],1,"ABSENT","private"});
+        jdbc.batchUpdate("insert into class_sessions(course_id,class_date,period_no) values (?,?,?)",sessions);
+        jdbc.batchUpdate("insert into attendance(student_id,course_id,date,period_no,status,remarks) values (?,?,?,?,?,?)",marks);
+        for (String filter : java.util.List.of("", "?status=ABSENT")) {
+            var response = mvc.perform(request(HttpMethod.GET,"/api/reports/export"+filter)
+                    .header("Authorization","Bearer "+account.path("token").asText()))
+                    .andExpect(status().isOk()).andReturn().getResponse();
+            String csv = response.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+            var rows = csv.lines().skip(1).toList();
+            assertEquals(filter.isEmpty()?1200:300,rows.size());
+            assertFalse(csv.contains("Outside") || csv.contains("private"));
+            var ids = new java.util.HashSet<String>();
+            for (String row : rows) {
+                String[] cells = row.replace(String.valueOf((char)34), "").split(",");
+                assertEquals(6,cells.length);
+                assertEquals("CSV Learner",cells[0]);
+                int i=Integer.parseInt(cells[4].substring(4));
+                assertTrue(i>=0 && i<1200 && ids.add(cells[4]));
+                assertEquals(i%12+1,Integer.parseInt(cells[5]));
+                assertEquals(i%4==0?"ABSENT":"PRESENT",cells[3]);
+                if (!filter.isEmpty()) assertEquals("ABSENT",cells[3]);
+            }
+        }
+    }
 }

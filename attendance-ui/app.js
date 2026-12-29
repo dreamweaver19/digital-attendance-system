@@ -13,7 +13,8 @@ const Config = {
     ? 'http://localhost:8080' : 'https://digital-attendance-system-597m.onrender.com'),
 };
 
-const demo = new URLSearchParams(location.search).get('demo') === '1' ? sampleData(localDate()) : null;
+const demoMode = new URLSearchParams(location.search).get('demo');
+const demo = ['1','large'].includes(demoMode) ? sampleData(localDate(), demoMode === 'large') : null;
 const State = {
   token:   demo ? null : localStorage.getItem('token') || null,
   user:    demo ? {name: 'Sample workspace', role: 'DEMO'} : JSON.parse(localStorage.getItem('user') || 'null'),
@@ -569,6 +570,8 @@ function historyFilters() {
 
 function loadAttendance(page = 0) {
   document.getElementById('exportCsv').disabled = true;
+  document.getElementById('streamChoice').hidden = true;
+  document.getElementById('streamCsv').checked = false;
   return loadTable('attendance', page, renderAttendanceTable, historyFilters());
 }
 
@@ -623,7 +626,7 @@ document.getElementById('exportCsv').addEventListener('click', async event => {
   link.href = URL.createObjectURL(blob);
   link.download = 'attendance-' + localDate() + '.csv';
   link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 });
 
 document.getElementById('attendanceDateFilter').addEventListener('change', () => loadAttendance());
@@ -1198,7 +1201,15 @@ function init() {
   initPages();
 
   // Auto-login if token exists
-  if (demo) document.getElementById('demoBanner').hidden = false;
+  if (demo) {
+    document.getElementById('demoBanner').hidden = false;
+    if (demoMode === 'large') {
+      document.getElementById('sampleLabel').textContent = 'Read-only demo - 1,200 marks';
+      const link = document.getElementById('sampleSize');
+      link.href = '?demo=1';
+      link.textContent = 'Standard demo';
+    }
+  }
   if (demo || (State.token && State.user)) {
     enterApp();
   }

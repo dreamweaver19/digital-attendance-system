@@ -12,6 +12,8 @@ AttendIQ helps faculty record attendance by course and identify students below 7
 
 <img src="docs/desktop.jpg" width="74%" alt="Attendance dashboard with course statistics and recent records"> <img src="docs/mobile.jpg" width="22%" alt="Mobile overview of the same demo">
 
+[Try a larger export](https://attendiq-dreamweaver19.onrender.com/?demo=large) with 1,200 fictional records. In **Attendance**, move to page two and choose **Export CSV**. The file includes all matching pages. The large demo generates its data locally and never writes to the production database.
+
 ## How it works
 
 ```mermaid
@@ -111,7 +113,7 @@ Admins open **Courses > Roster**, clear **Show enrolled students only**, search 
 
 Use `PUT` or `DELETE /api/admin/courses/{courseId}/enrollments/{studentId}` to manage membership. Filter `/api/students/page` by `courseId` for one roster.
 
-Use zero-based `page` and `size` (1 to 100) on `/api/students/page`, `/api/courses/page`, `/api/reports/attendance` and `/api/reports/summary`. Directory searches accept `q`. Attendance accepts `date`, `status` and `courseId`. The API streams filtered CSV. Reports of up to 1,000 marks download directly. Larger exports stream to disk through the native file picker where supported, with a buffered fallback elsewhere. The offline demo exports its local rows.
+Use zero-based `page` and `size` (1 to 100) on `/api/students/page`, `/api/courses/page`, `/api/reports/attendance` and `/api/reports/summary`. Directory searches accept `q`. Attendance accepts `date`, `status` and `courseId`. The API streams filtered CSV. The default CSV download works at any size that fits browser memory. For more than 1,000 matches, supported browsers also offer **Stream CSV to disk** to avoid buffering the file. Leave this unchecked in embedded browsers that block native pickers. The offline demo exports its local rows.
 
 ### Database upgrades
 

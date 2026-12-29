@@ -128,8 +128,9 @@ async function loadTrends() {
 
 async function exportMarks(filters, token) {
   const name = 'attendance-' + localDate() + '.csv';
-  // Small reports should download even in embedded browsers with a nonfunctional picker.
-  const file = State.attendanceTotal > 1000 && window.showSaveFilePicker ? await window.showSaveFilePicker({suggestedName:name}) : null;
+  // Always offer a standard download, including in browsers that expose a blocked picker.
+  const stream = State.attendanceTotal > 1000 && field('streamCsv').checked && window.showSaveFilePicker;
+  const file = stream ? await window.showSaveFilePicker({suggestedName:name}) : null;
   if (token !== State.token) return;
   const params = new URLSearchParams();
   for (const [key,value] of Object.entries(filters)) if (value) params.set(key,value);
@@ -137,7 +138,12 @@ async function exportMarks(filters, token) {
     {headers:{Authorization:'Bearer ' + token}});
   if (!response.ok || token !== State.token) throw new Error('Could not export attendance. Sign in again.');
   if (file) {
-    await response.body.pipeTo(await file.createWritable());
+    const writer = await file.createWritable();
+    if (token !== State.token) {
+      await writer.abort();
+      return;
+    }
+    await response.body.pipeTo(writer);
   } else {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(await response.blob());

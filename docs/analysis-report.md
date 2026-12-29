@@ -24,4 +24,4 @@ The personal endpoints use the signed-in account and an explicit roster link. Th
 - Flyway manages the schema. CI exercises upgrades on PostgreSQL 16 with Testcontainers. Measure query plans with realistic data before scaling.
 - Directory and report tables use server pagination. CSV streams from the API with a buffered browser fallback. Course searches return up to 100 matches. Bulk marking loads up to 500 enrolled students.
 - Faculty can access attendance only for assigned courses. An admin must enroll students explicitly. Attendance history never grants access. Removing enrollment hides course records from faculty without deleting them.
-- Define data retention, schedule encrypted backups and rehearse restoration before using real student data. Password recovery stays off until a sender is configured.
+- Define data retention, maintain independent encrypted backups in addition to the scheduled in-project restore drills before using real student data. Password recovery stays off until a sender is configured.

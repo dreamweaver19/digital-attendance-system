@@ -59,6 +59,9 @@ async function loadTable(kind, page, render, filters = {}) {
     toolbar.querySelector('.next').disabled = (page + 1) * size >= result.total;
     if (kind === 'attendance') {
       State.attendanceTotal = result.total;
+      const choice = document.getElementById('streamChoice');
+      choice.hidden = !!demo || result.total <= 1000 || typeof window.showSaveFilePicker !== 'function';
+      if (choice.hidden) document.getElementById('streamCsv').checked = false;
       document.getElementById('exportCsv').disabled = !result.total;
     }
   } catch (e) {

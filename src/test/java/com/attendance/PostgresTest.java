@@ -53,6 +53,23 @@ class PostgresTest extends AttendanceAccessTest {
                 assertTrue(rs.next());
                 assertEquals("LATE", rs.getString(1));
             }
+            Flyway.configure().dataSource(database.getJdbcUrl(), database.getUsername(), database.getPassword())
+                    .schemas("destination").load().migrate();
+            try (var target = DriverManager.getConnection(database.getJdbcUrl(), database.getUsername(),
+                    database.getPassword()); var dest = target.createStatement()) {
+                dest.execute("set search_path to destination");
+                DatabaseTransfer.copy(connection, target);
+                try (var rs = dest.executeQuery("select status, period_no from attendance")) {
+                    assertTrue(rs.next());
+                    assertEquals("LATE", rs.getString(1));
+                    assertEquals(1, rs.getInt(2));
+                }
+                dest.execute("insert into students(name,email) values ('Next','second@example.com')");
+                target.commit();
+                assertThrows(java.sql.SQLException.class, () -> DatabaseTransfer.copy(connection, target));
+            }
+            connection.setAutoCommit(true);
+            connection.setReadOnly(false);
             assertThrows(java.sql.SQLException.class, () ->
                 sql.execute("insert into attendance(student_id,course_id,date,status) values (1,1,current_date,'PRESENT')"));
         }

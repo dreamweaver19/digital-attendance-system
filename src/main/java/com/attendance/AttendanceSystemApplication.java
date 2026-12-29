@@ -7,6 +7,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class AttendanceSystemApplication {
 
     public static void main(String[] args) {
+        if ("true".equals(System.getenv("ATTENDIQ_COPY"))) DatabaseTransfer.run();
         SpringApplication.run(AttendanceSystemApplication.class, args);
     }
 

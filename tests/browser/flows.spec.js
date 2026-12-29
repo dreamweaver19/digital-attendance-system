@@ -1,4 +1,5 @@
 const {test, expect} = require('@playwright/test');
+test.use({video:process.env.CAPTURE ? {mode:'on',size:{width:1280,height:872}} : 'off'});
 const fs = require('node:fs');
 const base = 'http://127.0.0.1:8080/api/';
 const password = 'TestOnlyPass123!';
@@ -51,7 +52,7 @@ test('registration, session switching, scoped bulk marking, history, CSV and rev
   await call('PUT',roster+'faculty',{email:'teacher@example.com',promote:true},admin,204);
   await login('teacher@example.com');
   await click(p,'Students');
-  await expect(p.getByText('1–2 of 2')).toBeVisible();
+  await expect(p.getByText('1\u20132 of 2')).toBeVisible();
   await expect(p.getByText('Outside Student')).toHaveCount(0);
   await click(p,'Attendance');
   const dialog=p.getByRole('dialog');
@@ -70,7 +71,7 @@ test('registration, session switching, scoped bulk marking, history, CSV and rev
   await expect(dialog).toContainText('Duplicate');
   await dialog.locator('#bulkPeriod').fill('2');
   await click(p,'Save 2 marks');
-  await expect(p.getByText('1–4 of 4')).toBeVisible();
+  await expect(p.getByText('1\u20134 of 4')).toBeVisible();
   const row=p.getByRole('row').filter({hasText:'Test Learner'}).filter({hasText:'P2'});
   await click(row,'Edit attendance');
   await dialog.locator('#mAttStatus').selectOption('LATE');
@@ -81,15 +82,15 @@ test('registration, session switching, scoped bulk marking, history, CSV and rev
   await expect(dialog).toContainText('Arrival corrected');
   await click(dialog,'Close');
   await label(p,'Filter by status').selectOption('ABSENT');
-  await expect(p.getByText('1–1 of 1')).toBeVisible();
+  await expect(p.getByText('1\u20131 of 1')).toBeVisible();
   await click(p,'Logout');
   await login('learn@example.com');
   await click(p,'Courses');
-  await expect(p.getByText('1–1 of 1')).toBeVisible();
+  await expect(p.getByText('1\u20131 of 1')).toBeVisible();
   await expect(p.getByText('Class HIS')).toHaveCount(0);
   await click(p,'Attendance');
   await expect(label(p,'Filter by status')).toHaveValue('');
-  await expect(p.getByText('1–2 of 2')).toBeVisible();
+  await expect(p.getByText('1\u20132 of 2')).toBeVisible();
   await expect(button(p,'Mark class')).toHaveCount(0);
   const pending=p.waitForEvent('download',{timeout:8000});
   await click(p,'Export CSV');
@@ -104,7 +105,6 @@ test('registration, session switching, scoped bulk marking, history, CSV and rev
 });
 
 test.describe('Portfolio', () => {
-test.use({video:process.env.CAPTURE ? {mode:'on',size:{width:1280,height:872}} : 'off'});
 test('demo desktop and mobile',async ({page:p})=>{
   const pause = () => process.env.CAPTURE ? p.waitForTimeout(2400) : Promise.resolve();
   await p.goto('/?demo=1');
@@ -114,10 +114,10 @@ test('demo desktop and mobile',async ({page:p})=>{
   await click(p,'Attendance');
   await pause();
   await label(p,'Filter by status').selectOption('ABSENT');
-  await expect(p.getByText('1–10 of 15')).toBeVisible();
+  await expect(p.getByText('1\u201310 of 15')).toBeVisible();
   await pause();
   await click(p,'Next');
-  await expect(p.getByText('11–15 of 15')).toBeVisible();
+  await expect(p.getByText('11\u201315 of 15')).toBeVisible();
   await click(p,'Analytics');
   await expect(p.locator('#courseTrends')).toContainText('Data Structures');
   await pause();

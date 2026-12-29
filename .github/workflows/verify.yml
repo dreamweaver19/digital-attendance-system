@@ -19,3 +19,11 @@ jobs:
       - run: sh mvnw -B -DpostgresTests=true verify
       - run: for file in attendance-ui/*.js; do node --check "$file" || exit 1; done
       - run: node --test tests/reports.test.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-coverage
+          path: target/site/jacoco/
+          if-no-files-found: error
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e

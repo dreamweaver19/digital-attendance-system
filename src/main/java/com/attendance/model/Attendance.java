@@ -11,8 +11,8 @@ import java.time.LocalDateTime;
 @Entity
 @Table(
     name = "attendance",
-    uniqueConstraints = @UniqueConstraint(name = "uk_attendance_session",
-            columnNames = {"student_id", "course_id", "date"}),
+    uniqueConstraints = @UniqueConstraint(name = "uk_mark_period",
+            columnNames = {"student_id", "course_id", "date", "period_no"}),
     indexes = {
         @Index(name = "idx_attendance_student_id", columnList = "student_id"),
         @Index(name = "idx_attendance_date", columnList = "date"),
@@ -45,6 +45,11 @@ public class Attendance {
     @NotNull(message = "Date is required")
     @Column(name = "date", nullable = false)
     private LocalDate date;
+
+    @Column(name = "period_no", nullable = false)
+    private int period = 1;
+    public int getPeriod() { return period; }
+    public void setPeriod(int period) { this.period = period; }
 
     @NotNull(message = "Status is required")
     @Enumerated(EnumType.STRING)

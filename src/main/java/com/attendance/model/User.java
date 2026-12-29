@@ -41,6 +41,13 @@ public class User {
     @Column(name = "enabled", nullable = false)
     private boolean enabled = true;
 
+    private long sessionVersion;
+    private boolean emailVerified;
+    public long getSessionVersion() { return sessionVersion; }
+    public void revokeSessions() { sessionVersion++; }
+    public boolean isEmailVerified() { return emailVerified; }
+    public void verifyEmail() { emailVerified = true; }
+
     @CreatedDate
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

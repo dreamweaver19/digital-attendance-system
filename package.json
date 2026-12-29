@@ -1,0 +1,1 @@
+{"name":"attendiq-checks","private":true,"scripts":{"test":"node --test tests/reports.test.js","e2e":"playwright test"},"devDependencies":{"@playwright/test":"1.66.1","chart.js":"4.4.0","lucide":"0.468.0"}}

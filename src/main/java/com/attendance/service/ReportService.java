@@ -22,7 +22,7 @@ public class ReportService {
 
     public record Window<T>(List<T> items, int page, int size, long total) {}
     public record Mark(long id, long studentId, String studentName, long courseId,
-                       String courseName, LocalDate date, String status, String remarks) {}
+                       String courseName, LocalDate date, String status, String remarks, int period) {}
     public record Overview(long totalStudents, long lowAttendanceStudents, long totalAttendanceRecords,
                            long totalPresent, long totalAbsent, long totalLate, long totalExcused,
                            long presentToday, long absentToday, long lateToday, long excusedToday,
@@ -60,18 +60,62 @@ public class ReportService {
         return new MapSqlParameterSource("limit", size).addValue("offset", page * size);
     }
 
-    public Window<Mark> history(int page, int size, LocalDate date, AttendanceStatus status, Long courseId) {
-        var p = paging(page, size);
+    private String filtered(MapSqlParameterSource p, LocalDate date, AttendanceStatus status, Long courseId) {
         String from = " from attendance a join students s on s.id=a.student_id join courses c on c.id=a.course_id where " + scope(p);
         if (date != null) { from += " and a.date=:date"; p.addValue("date", date); }
         if (status != null) { from += " and a.status=:status"; p.addValue("status", status.name()); }
         if (courseId != null) { from += " and a.course_id=:course"; p.addValue("course", courseId); }
+        return from;
+    }
+
+    public Window<Mark> history(int page, int size, LocalDate date, AttendanceStatus status, Long courseId) {
+        var p = paging(page, size);
+        String from = filtered(p, date, status, courseId);
         long count = db.queryForObject("select count(*)" + from, p, Long.class);
-        var rows = db.query("select a.id,s.id,s.name,c.id,c.name,a.date,a.status,a.remarks" + from
+        var rows = db.query("select a.id,s.id,s.name,c.id,c.name,a.date,a.status,a.remarks,a.period_no" + from
                 + " order by a.date desc,a.id desc limit :limit offset :offset", p,
                 (r, n) -> new Mark(r.getLong(1), r.getLong(2), r.getString(3), r.getLong(4),
-                        r.getString(5), r.getObject(6, LocalDate.class), r.getString(7), r.getString(8)));
+                        r.getString(5), r.getObject(6, LocalDate.class), r.getString(7), r.getString(8), r.getInt(9)));
         return new Window<>(rows, page, size, count);
+    }
+
+    private String cell(String value) {
+        if (value == null) return "\"\"";
+        if (value.stripLeading().matches("(?s)^[=+@-].*") || value.matches("(?s)^[\\t\\r\\n].*")) value = "'" + value;
+        return "\"" + value.replace("\"","\"\"") + "\"";
+    }
+
+    public void export(LocalDate date, AttendanceStatus status, java.io.PrintWriter out) {
+        var p = new MapSqlParameterSource();
+        String sql = "select s.name,a.date,c.name,a.status,a.remarks,a.period_no"
+                + filtered(p,date,status,null) + " order by a.date desc,a.id desc";
+        var jdbc = new org.springframework.jdbc.core.JdbcTemplate(
+                java.util.Objects.requireNonNull(db.getJdbcTemplate().getDataSource()));
+        jdbc.setFetchSize(250);
+        var reader = new NamedParameterJdbcTemplate(jdbc);
+        out.print("\uFEFFStudent,Date,Course,Status,Remarks,Period\r\n");
+        reader.query(sql, p, (org.springframework.jdbc.core.RowCallbackHandler) r -> {
+            out.print(String.join(",",cell(r.getString(1)),cell(r.getString(2)),cell(r.getString(3)),
+                    cell(r.getString(4)),cell(r.getString(5)),cell(r.getString(6))) + "\r\n");
+        });
+        out.flush();
+    }
+
+    public record Trend(String course, String month, long total, long present) {}
+
+    public List<Trend> trends() {
+        var p = new MapSqlParameterSource();
+        String visibility = scope(p);
+        return db.query("""
+            select c.name,c.code,extract(year from a.date), extract(month from a.date),count(*),
+                   sum(case when a.status='PRESENT' then 1 else 0 end)
+            from attendance a join courses c on a.course_id=c.id join students s on s.id=a.student_id
+            where
+            """ + visibility + """
+             group by c.name,c.code,extract(year from a.date),extract(month from a.date)
+             order by 3 desc,4 desc,2
+            """, p, (r,n) -> new Trend(r.getString(1)+" ("+r.getString(2)+")",
+                "%04d-%02d".formatted(r.getInt(3), r.getInt(4)),r.getLong(5),r.getLong(6)));
     }
 
     private String grouped(MapSqlParameterSource params) {

@@ -26,6 +26,19 @@ public class AttendanceController {
         this.attendanceService = attendanceService;
     }
 
+    @PostMapping("/bulk")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('ADMIN', 'FACULTY')")
+    public java.util.Map<String,Integer> bulk(@Valid @RequestBody com.attendance.dto.BulkRequest request) {
+        return java.util.Map.of("saved", attendanceService.bulk(request));
+    }
+
+    @GetMapping("/{id}/audit")
+    @PreAuthorize("hasAnyRole('ADMIN', 'FACULTY')")
+    public List<java.util.Map<String,Object>> audit(@PathVariable Long id) {
+        return attendanceService.auditTrail(id);
+    }
+
     @PostMapping("/mark")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('ADMIN', 'FACULTY')")

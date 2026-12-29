@@ -5,6 +5,9 @@ import java.time.LocalDateTime;
 public class UserResponse {
 
     private Long id;
+    private boolean emailVerified;
+    public boolean isEmailVerified() { return emailVerified; }
+    public void setEmailVerified(boolean value) { emailVerified = value; }
     private String name;
     private String email;
     private String role;

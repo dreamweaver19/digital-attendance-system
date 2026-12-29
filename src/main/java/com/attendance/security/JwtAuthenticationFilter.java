@@ -24,11 +24,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
-    private final UserDetailsServiceImpl accounts;
+    private final com.attendance.repository.UserRepository accounts;
     private final JwtUtil jwtUtil;
     private final ObjectMapper objectMapper;
 
-    public JwtAuthenticationFilter(JwtUtil jwtUtil, ObjectMapper objectMapper, UserDetailsServiceImpl accounts) {
+    public JwtAuthenticationFilter(JwtUtil jwtUtil, ObjectMapper objectMapper, com.attendance.repository.UserRepository accounts) {
         this.accounts = accounts;
         this.jwtUtil = jwtUtil;
         this.objectMapper = objectMapper;
@@ -50,11 +50,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String token = authHeader.substring(7);
 
         try {
-            String email = jwtUtil.extractEmail(token);
-            var account = accounts.loadUserByUsername(email);
-            String issuedRole = jwtUtil.extractRole(token);
-            if (account.getAuthorities().stream().noneMatch(a -> a.getAuthority().equals("ROLE_" + issuedRole))) {
-                sendErrorResponse(response, HttpStatus.UNAUTHORIZED, "Permissions changed. Sign in again.");
+            var claims = jwtUtil.extractClaims(token);
+            String email = claims.getSubject();
+            var account = accounts.findByEmail(email).orElseThrow();
+            if (!account.getRole().name().equals(claims.get("role", String.class))
+                    || !Long.valueOf(account.getSessionVersion()).equals(claims.get("version", Long.class))) {
+                sendErrorResponse(response, HttpStatus.UNAUTHORIZED, "Session expired. Sign in again.");
                 return;
             }
             if (!account.isEnabled()) {
@@ -66,7 +67,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(
                                 email, null,
-                                account.getAuthorities());
+                                java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + account.getRole())));
                 SecurityContextHolder.getContext().setAuthentication(authentication);
                 log.debug("Authenticated user {}", email);
             }

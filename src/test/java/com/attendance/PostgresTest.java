@@ -42,7 +42,7 @@ class PostgresTest extends AttendanceAccessTest {
             sql.execute("insert into courses(name,code,active) values ('Sample','SAMPLE',true)");
             sql.execute("insert into attendance(student_id, course_id, date, status) values (1,1,current_date,'LATE')");
             var flyway = config.load();
-            assertEquals(3, flyway.migrate().migrationsExecuted);
+            assertEquals(4, flyway.migrate().migrationsExecuted);
             assertEquals(0, flyway.migrate().migrationsExecuted);
             flyway.validate();
             try (var rs = sql.executeQuery("select count(*) from course_enrollments")) {

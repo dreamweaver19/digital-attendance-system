@@ -1,5 +1,5 @@
 -- =========================================================
--- AttendIQ — Development Seed Data  (H2 compatible)
+-- AttendIQ â€” Development Seed Data  (H2 compatible)
 -- Runs AFTER Hibernate creates the schema via ddl-auto
 -- =========================================================
 
@@ -50,7 +50,13 @@ VALUES ('Neha Gupta', 'neha.gupta@college.edu', 'CS2021009', 'Computer Science',
 INSERT INTO students (name, email, roll_number, department, semester, section, phone, created_at)
 VALUES ('Vikram Singh', 'vikram.singh@college.edu', 'CS2021010', 'Computer Science', '5', 'B', '+911234567899', CURRENT_TIMESTAMP);
 
--- Attendance records — today (CURRENT_DATE)
+-- Attendance records â€” today (CURRENT_DATE)
+INSERT INTO class_sessions VALUES (1, CURRENT_DATE, 1);
+INSERT INTO class_sessions VALUES (1, CURRENT_DATE - 1, 1);
+INSERT INTO class_sessions VALUES (2, CURRENT_DATE, 1);
+INSERT INTO class_sessions VALUES (2, CURRENT_DATE - 1, 1);
+INSERT INTO class_sessions VALUES (3, CURRENT_DATE - 2, 1);
+INSERT INTO class_sessions VALUES (4, CURRENT_DATE - 2, 1);
 INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (1, 1, CURRENT_DATE, 'PRESENT', NULL, CURRENT_TIMESTAMP);
 INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (2, 1, CURRENT_DATE, 'PRESENT', NULL, CURRENT_TIMESTAMP);
 INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (3, 1, CURRENT_DATE, 'ABSENT',  'Sick leave', CURRENT_TIMESTAMP);
@@ -61,7 +67,7 @@ INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at
 INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (3, 2, CURRENT_DATE, 'PRESENT', NULL, CURRENT_TIMESTAMP);
 INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (6, 2, CURRENT_DATE, 'PRESENT', NULL, CURRENT_TIMESTAMP);
 
--- Attendance records — yesterday
+-- Attendance records â€” yesterday
 INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (1, 1, CURRENT_DATE - 1, 'PRESENT', NULL, CURRENT_TIMESTAMP);
 INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (2, 1, CURRENT_DATE - 1, 'PRESENT', NULL, CURRENT_TIMESTAMP);
 INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (3, 1, CURRENT_DATE - 1, 'PRESENT', NULL, CURRENT_TIMESTAMP);
@@ -71,7 +77,7 @@ INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at
 INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (7, 2, CURRENT_DATE - 1, 'PRESENT', NULL, CURRENT_TIMESTAMP);
 INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (8, 2, CURRENT_DATE - 1, 'EXCUSED', 'Medical', CURRENT_TIMESTAMP);
 
--- Attendance records — 2 days ago
+-- Attendance records â€” 2 days ago
 INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (1, 3, CURRENT_DATE - 2, 'PRESENT', NULL, CURRENT_TIMESTAMP);
 INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (2, 3, CURRENT_DATE - 2, 'ABSENT',  NULL, CURRENT_TIMESTAMP);
 INSERT INTO attendance (student_id, course_id, date, status, remarks, created_at) VALUES (3, 3, CURRENT_DATE - 2, 'PRESENT', NULL, CURRENT_TIMESTAMP);

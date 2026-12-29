@@ -15,13 +15,24 @@ public class AttendanceRequest {
     private Long courseId;
 
     @NotNull(message = "Date is required")
+    @jakarta.validation.constraints.PastOrPresent
     private LocalDate date;
+
+    @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(24)
+    private int period = 1;
+    public int getPeriod() { return period; }
+    public void setPeriod(int period) { this.period = period; }
 
     @NotNull(message = "Status is required")
     private AttendanceStatus status;
 
     @Size(max = 255, message = "Remarks must be at most 255 characters")
     private String remarks;
+
+    @Size(max = 255)
+    private String reason;
+    public String getReason() { return reason; }
+    public void setReason(String reason) { this.reason = reason; }
 
     public Long getStudentId() { return studentId; }
     public void setStudentId(Long studentId) { this.studentId = studentId; }

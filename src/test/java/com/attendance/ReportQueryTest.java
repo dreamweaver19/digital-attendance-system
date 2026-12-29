@@ -26,6 +26,10 @@ class ReportQueryTest {
         course.setName("Demo course");
         course.setCode("RPT");
         em.persist(course);
+        for (int day = 1; day <= 4; day++) {
+            em.createNativeQuery("insert into class_sessions values (?, ?, 1)")
+                .setParameter(1,course.getId()).setParameter(2,LocalDate.of(2026,1,day)).executeUpdate();
+        }
         for (int i = 0; i < 50; i++) {
             Student s = new Student();
             s.setName("Student " + i);
@@ -67,6 +71,8 @@ class ReportQueryTest {
         c.setName("Duplicate course");
         c.setCode("DUP");
         em.persist(c);
+        em.createNativeQuery("insert into class_sessions values (?, date '2026-05-01', 1)")
+                .setParameter(1,c.getId()).executeUpdate();
         Runnable insert = () -> {
             Attendance a = new Attendance();
             a.setStudent(s);

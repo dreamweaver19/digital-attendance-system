@@ -321,4 +321,58 @@ class AttendanceAccessTest {
         assertEquals(1, call("GET", "reports/attendance", teacher, null, 200).path("total").asInt());
         call("PUT", "attendance/" + mark, teacher, data.replace("PRESENT", "LATE"), 200);
     }
+
+    @Test
+    void sessionsAuditBulkAndDates() throws Exception {
+        var auth = call("POST","auth/login",null,"""
+                {"email":"owner@example.com","password":"test-only-initial-password"}
+                """,200);
+        String token = auth.get("token").asText();
+        call("PATCH","admin/users/"+auth.get("id").asLong()+"/toggle",token,null,400);
+        long course = call("POST","courses",token,"""
+                {"name":"Session Lab","code":"LAB9","active":true}
+                """,201).get("id").asLong();
+        long id = call("POST","students",token,"""
+                {"name":"Batch Student","email":"batch@example.com"}
+                """,201).get("id").asLong();
+        String batch = """
+                {"courseId":%d,"date":"2025-01-02","period":2,"marks":[{"studentId":%d,"status":"PRESENT"}]}
+                """.formatted(course,id);
+        call("PUT","admin/courses/"+course+"/enrollments/"+id,token,null,204);
+        em.flush();
+        call("POST","attendance/bulk",token,batch.replace("2025","2999"),400);
+        call("POST","attendance/bulk",token,batch,201);
+        call("POST","attendance/bulk",token,batch,400);
+        String single = """
+                {"courseId":%d,"studentId":%d,"date":"2025-01-02","period":1,"status":"LATE"}
+                """.formatted(course,id);
+        call("POST","attendance/mark",token,single.replace("2025","2999"),400);
+        long mark = call("POST","attendance/mark",token,single,201).get("id").asLong();
+        call("PUT","attendance/"+mark,token,single.replace("2025","2999"),400);
+        call("PUT","attendance/"+mark,token,single.replace("LATE","EXCUSED"),200);
+        em.flush();
+        var audit = call("GET","attendance/"+mark+"/audit",token,null,200);
+        assertEquals(2,audit.size());
+        assertEquals("LATE",audit.at("/0/beforeStatus").asText());
+        assertEquals("EXCUSED",audit.at("/0/afterStatus").asText());
+        assertEquals(2,call("GET","reports/trends",token,null,200).at("/0/total").asInt());
+        var csv = mvc.perform(request(HttpMethod.GET,"/api/reports/export?status=PRESENT")
+                .header("Authorization","Bearer "+token)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertTrue(csv.contains("Batch Student") && !csv.contains("EXCUSED"));
+    }
+
+    @Test
+    void passwordChangeInvalidatesExistingSessions() throws Exception {
+        String credentials = """
+            {"email":"revoke@example.com","password":"Original123"}
+            """;
+        String old = call("POST","auth/register",null,credentials,201).path("token").asText();
+        call("PUT","auth/change-password",old,"""
+            {"currentPassword":"Original123","newPassword":"Replacement123"}
+            """,200);
+        em.flush();
+        call("GET","auth/me",old,null,401);
+        call("POST","auth/login",null,credentials,401);
+        call("POST","auth/login",null,credentials.replace("Original","Replacement"),200);
+    }
 }

@@ -47,6 +47,7 @@ public class SecurityConfig {
                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .requestMatchers("/api/auth/codes/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll()
                 .requestMatchers("/api/attendance/mine", "/api/attendance/mine/summary").hasRole("STUDENT")
                 .requestMatchers("/api/students/**", "/api/attendance/**").hasAnyRole("ADMIN", "FACULTY")

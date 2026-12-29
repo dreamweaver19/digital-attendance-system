@@ -35,9 +35,12 @@ public class AttendanceService {
     private final UserRepository accounts;
     private final CourseRepository courses;
     private final CourseAccess access;
+    private final org.springframework.jdbc.core.JdbcTemplate db;
 
     public AttendanceService(AttendanceRepository attendanceRepository, StudentRepository studentRepository,
-                             UserRepository accounts, CourseRepository courses, CourseAccess access) {
+                             UserRepository accounts, CourseRepository courses, CourseAccess access,
+                             org.springframework.jdbc.core.JdbcTemplate db) {
+        this.db = db;
         this.access = access;
         this.courses = courses;
         this.accounts = accounts;
@@ -70,15 +73,17 @@ public class AttendanceService {
                 .orElseThrow(() -> new NotFoundException("Course not found"));
         if (!course.isActive()) throw new BadRequestException("This course is inactive");
 
-        if (attendanceRepository.existsByStudentIdAndCourseIdAndDate(
-                request.getStudentId(), request.getCourseId(), request.getDate())) {
+        if (attendanceRepository.existsByStudentIdAndCourseIdAndDateAndPeriod(
+                request.getStudentId(), request.getCourseId(), request.getDate(), request.getPeriod())) {
             throw new BadRequestException(
                     "Attendance already marked for this student, course, and date. Use edit to update.");
         }
 
         String markedBy = SecurityContextHolder.getContext().getAuthentication().getName();
 
+        session(request.getCourseId(), request.getDate(), request.getPeriod());
         Attendance attendance = new Attendance();
+        attendance.setPeriod(request.getPeriod());
         attendance.setStudent(student);
         accounts.findByEmail(markedBy).ifPresent(user -> attendance.setMarkedByUserId(user.getId()));
         attendance.setCourseId(request.getCourseId());
@@ -87,30 +92,111 @@ public class AttendanceService {
         attendance.setRemarks(request.getRemarks());
 
         Attendance saved = attendanceRepository.save(attendance);
+        audit(saved, null, null, null, null, null, saved.getMarkedByUserId());
         log.info("Attendance recorded id={}", saved.getId());
         return toResponse(saved);
     }
 
     @Transactional
     public AttendanceResponse editAttendance(Long id, AttendanceRequest request) {
-        Attendance attendance = attendanceRepository.findById(id)
+        Attendance attendance = attendanceRepository.lockMark(id)
                 .orElseThrow(() -> new NotFoundException("Attendance record not found with id: " + id));
         access.checkEnrollment(attendance.getCourseId(), attendance.getStudent().getId());
         if (!attendance.getStudent().getId().equals(request.getStudentId())
                 || !attendance.getCourseId().equals(request.getCourseId())) {
             throw new BadRequestException("An existing mark cannot be reassigned to another student or course");
         }
-        if (!attendance.getDate().equals(request.getDate())
-                && attendanceRepository.existsByStudentIdAndCourseIdAndDate(
-                        request.getStudentId(), request.getCourseId(), request.getDate())) {
+        if ((!attendance.getDate().equals(request.getDate()) || attendance.getPeriod() != request.getPeriod())
+                && attendanceRepository.existsByStudentIdAndCourseIdAndDateAndPeriod(
+                        request.getStudentId(), request.getCourseId(), request.getDate(), request.getPeriod())) {
             throw new BadRequestException("Attendance already exists for this date");
         }
+        session(request.getCourseId(), request.getDate(), request.getPeriod());
+        var oldStatus = attendance.getStatus().name();
+        var oldDate = attendance.getDate();
+        var oldPeriod = attendance.getPeriod();
+        var oldNotes = attendance.getRemarks();
         attendance.setStatus(request.getStatus());
         attendance.setRemarks(request.getRemarks());
         attendance.setDate(request.getDate());
+        attendance.setPeriod(request.getPeriod());
         Attendance saved = attendanceRepository.save(attendance);
+        audit(saved, oldStatus, oldDate, oldPeriod, oldNotes, request.getReason(), actor());
         log.info("Attendance edited id={}", id);
         return toResponse(saved);
+    }
+
+    private long actor() {
+        return accounts.findByEmail(SecurityContextHolder.getContext().getAuthentication().getName())
+                .orElseThrow().getId();
+    }
+
+    private void session(long course, LocalDate date, int period) {
+        // Serialize session creation for one course, including concurrent first marks.
+        db.queryForObject("select id from courses where id=? for update", Long.class, course);
+        db.update("""
+            insert into class_sessions(course_id,class_date,period_no)
+            select ?,?,? where not exists (
+              select 1 from class_sessions where course_id=? and class_date=? and period_no=?)
+            """, course, date, period, course, date, period);
+    }
+
+    private static final String AUDIT = """
+        insert into attendance_audit(mark_id,actor_id,old_status,new_status,old_date,new_date,
+            old_period,new_period,old_remarks,new_remarks,reason) values(?,?,?,?,?,?,?,?,?,?,?)
+        """;
+
+    private void audit(Attendance a, String status, LocalDate date, Integer period, String notes,
+                       String reason, Long actor) {
+        db.update(AUDIT, a.getId(), actor, status, a.getStatus().name(), date, a.getDate(),
+                period, a.getPeriod(), notes, a.getRemarks(), reason);
+    }
+
+    @Transactional(readOnly = true)
+    public List<java.util.Map<String,Object>> auditTrail(Long id) {
+        var mark = attendanceRepository.findById(id).orElseThrow(() -> new NotFoundException("Mark not found"));
+        access.checkEnrollment(mark.getCourseId(), mark.getStudent().getId());
+        return db.queryForList("""
+            select u.name as "actor", h.changed_at as "changedAt", h.old_status as "beforeStatus",
+                   h.new_status as "afterStatus", h.old_date as "beforeDate", h.new_date as "afterDate",
+                   h.old_period as "beforePeriod", h.new_period as "afterPeriod",
+                   h.old_remarks as "beforeNotes", h.new_remarks as "afterNotes", h.reason as "reason"
+            from attendance_audit h join users u on u.id=h.actor_id where h.mark_id=? order by h.id desc
+            """,id);
+    }
+
+    @Transactional
+    public int bulk(com.attendance.dto.BulkRequest request) {
+        long course = request.courseId();
+        access.check(course);
+        var entity = courses.findById(course).orElseThrow(() -> new NotFoundException("Course not found"));
+        if (!entity.isActive()) throw new BadRequestException("This course is inactive");
+        session(course, request.date(), request.period());
+        var enrolled = new java.util.HashSet<>(db.queryForList(
+                "select student_id from course_enrollments where course_id=? for update", Long.class, course));
+        var existing = new java.util.HashSet<>(db.queryForList(
+                "select student_id from attendance where course_id=? and date=? and period_no=?",
+                Long.class, course, request.date(), request.period()));
+        var ids = new java.util.HashSet<Long>();
+        for (var row : request.marks()) {
+            if (!enrolled.contains(row.studentId()))
+                throw new org.springframework.security.access.AccessDeniedException("Student outside course roster");
+            if (!ids.add(row.studentId()) || existing.contains(row.studentId()))
+                throw new BadRequestException("Duplicate mark in this period. Edit existing marks individually.");
+        }
+        long actor = actor();
+        db.batchUpdate("""
+            insert into attendance(student_id,course_id,date,period_no,status,marked_by_user_id,created_at)
+            values(?,?,?,?,?,?,CURRENT_TIMESTAMP)
+            """, request.marks().stream().map(row -> new Object[]{row.studentId(),course,request.date(),
+                request.period(),row.status().name(),actor}).toList());
+        db.batchUpdate("""
+            insert into attendance_audit(mark_id,actor_id,new_status,new_date,new_period)
+            select id,marked_by_user_id,status,date,period_no from attendance
+            where student_id=? and course_id=? and date=? and period_no=?
+            """, request.marks().stream().map(row -> new Object[]{row.studentId(),course,request.date(),
+                request.period()}).toList());
+        return ids.size();
     }
 
     private List<AttendanceResponse> history(Specification<Attendance> filter) {
@@ -179,6 +265,7 @@ public class AttendanceService {
         r.setStudentEmail(a.getStudent() != null ? a.getStudent().getEmail() : null);
         r.setCourseId(a.getCourseId());
         r.setDate(a.getDate());
+        r.setPeriod(a.getPeriod());
         r.setStatus(a.getStatus() != null ? a.getStatus().name() : null);
         r.setRemarks(a.getRemarks());
         r.setCreatedAt(a.getCreatedAt());

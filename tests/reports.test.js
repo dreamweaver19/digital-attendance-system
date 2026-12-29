@@ -30,7 +30,7 @@ test('report totals reconcile with the attendance log', () => {
 test('CSV preserves commas, double quotes and line breaks and quotes formula-like text', () => {
   const csv = attendanceCsv([{ studentName: 'A, "B"', date: '2026-01-03', courseId: 7,
     status: 'LATE', remarks: ' =example\nsecond line' }]);
-  assert.equal(csv.split('\r\n')[1], '"A, ""B""","2026-01-03","Course #7","LATE","\' =example\nsecond line"');
+  assert.equal(csv.split('\r\n')[1], '"A, ""B""","2026-01-03","Course #7","LATE","\' =example\nsecond line","1"');
 });
 
 test('CSV exports exactly the supplied subset', () => {

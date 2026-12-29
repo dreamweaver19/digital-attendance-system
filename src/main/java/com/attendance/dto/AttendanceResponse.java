@@ -11,6 +11,10 @@ public class AttendanceResponse {
     private String studentEmail;
     private Long courseId;
     private LocalDate date;
+
+    private int period = 1;
+    public int getPeriod() { return period; }
+    public void setPeriod(int period) { this.period = period; }
     private String status;
     private String remarks;
     private LocalDateTime createdAt;

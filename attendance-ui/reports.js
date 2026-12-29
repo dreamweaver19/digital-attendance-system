@@ -7,8 +7,8 @@ function attendanceCsv(rows) {
     if (/^\s*[=+@-]|^[\t\r\n]/.test(text)) text = "'" + text;
     return '"' + text.replaceAll('"', '""') + '"';
   }
-  const data = rows.map(r => [r.studentName, r.date, r.courseName || 'Course #' + r.courseId, r.status, r.remarks]);
-  return [['Student', 'Date', 'Course', 'Status', 'Remarks'], ...data]
+  const data = rows.map(r => [r.studentName, r.date, r.courseName || 'Course #' + r.courseId, r.status, r.remarks, r.period || 1]);
+  return [['Student', 'Date', 'Course', 'Status', 'Remarks', 'Period'], ...data]
     .map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
 }
 

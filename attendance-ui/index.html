@@ -10,10 +10,10 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
     <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-    <link rel="stylesheet" href="./styles.css?v=4" />
+    <link rel="stylesheet" href="./styles.css?v=6" />
   </head>
 
   <body>
@@ -83,6 +83,7 @@
               <span class="btn-spinner hidden" id="authSpinner"><i data-lucide="loader-2" class="spin"></i></span>
             </button>
           </form>
+          <button class="btn btn-secondary btn-full hidden" id="recoverBtn">Forgot password?</button>
           <a href="?demo=1" class="btn btn-secondary btn-full demo-open">
             <i data-lucide="play"></i> Explore the demo
           </a>
@@ -366,6 +367,7 @@
             <button class="btn btn-secondary" id="exportCsv" disabled>
               <i data-lucide="download"></i> Export CSV
             </button>
+            <button class="btn btn-secondary" id="bulkBtn">Mark class</button>
             <button class="btn btn-primary" id="openMarkAttendanceBtn">
               <i data-lucide="calendar-plus"></i>
               Mark Attendance
@@ -431,6 +433,11 @@
         <!-- ANALYTICS VIEW                                                -->
         <!-- =========================================================== -->
         <section class="view hidden" id="analyticsView" aria-label="Analytics">
+          <section class="panel trend-panel">
+            <h2 class="panel-title">Monthly attendance by course</h2>
+            <p class="faculty-help">Present marks as a share of recorded attendance</p>
+            <div id="courseTrends" aria-live="polite"></div>
+          </section>
           <div class="analytics-grid">
             <div class="panel chart-panel">
               <div class="panel-header">
@@ -490,19 +497,6 @@
 
               <div class="setting-row">
                 <div class="setting-info">
-                  <strong>API Base URL</strong>
-                  <p>The backend server URL used by this browser session.</p>
-                </div>
-                <div class="setting-control">
-                  <div class="input-wrapper">
-                    <i data-lucide="server" class="input-icon"></i>
-                    <input id="apiBaseInput" type="url" placeholder="http://localhost:8080" />
-                  </div>
-                </div>
-              </div>
-
-              <div class="setting-row">
-                <div class="setting-info">
                   <strong>Theme</strong>
                   <p>Switch between dark and light mode.</p>
                 </div>
@@ -527,12 +521,6 @@
                 </div>
               </div>
 
-              <div style="margin-top:1.5rem">
-                <button class="btn btn-primary" id="saveSettingsButton">
-                  <i data-lucide="save"></i>
-                  Save Settings
-                </button>
-              </div>
             </div>
 
             <div class="panel settings-panel">
@@ -549,6 +537,7 @@
                   </button>
                 </div>
               </div>
+              <button class="btn btn-secondary hidden" id="verifyBtn">Verify email</button>
               <div class="account-info" id="accountInfo">
                 <div class="account-row"><span>Email</span><strong id="accountEmail">—</strong></div>
                 <div class="account-row"><span>Role</span><strong id="accountRole">—</strong></div>
@@ -565,6 +554,18 @@
     <!-- ============================================================ -->
 
     <!-- Modal Backdrop -->
+    <div class="modal hidden" id="codeModal" role="dialog" aria-modal="true" aria-labelledby="codeTitle">
+      <div class="modal-header"><h3 id="codeTitle">Email code</h3>
+        <button class="modal-close-btn" aria-label="Close" data-close-modal="codeModal">&#215;</button></div>
+      <form id="codeForm"><div class="modal-body">
+        <label>Email<input class="session-input" type="email" id="codeEmail" required></label>
+        <div id="codeFields" hidden>
+          <label>One-time code<input class="session-input" id="codeValue" autocomplete="one-time-code"></label>
+          <label id="resetField">New password<input class="session-input" id="resetValue" type="password" minlength="8" maxlength="72" autocomplete="new-password"></label>
+        </div>
+        <p role="status" id="codeMessage"></p>
+      </div><div class="modal-footer"><button id="sendCode" class="btn btn-primary">Send code</button></div></form>
+    </div>
     <div class="modal-backdrop hidden" id="modalBackdrop" aria-hidden="true"></div>
 
     <!-- Add / Edit Student Modal -->
@@ -635,17 +636,43 @@
       </form>
     </div>
 
+    <div class="modal hidden" id="bulkModal" role="dialog" aria-modal="true" aria-labelledby="bulkTitle">
+      <div class="modal-header"><h3 id="bulkTitle">Mark class</h3>
+        <button class="modal-close-btn" aria-label="Close" data-close-modal="bulkModal">&#215;</button></div>
+      <form id="bulkForm">
+        <div class="modal-body">
+          <label>Find a course<input class="session-input" type="search" id="bulkSearch" placeholder="Course name or code"></label>
+          <label>Course<select class="session-input" id="bulkCourse" required></select></label>
+          <div class="form-grid">
+            <label>Date<input class="session-input" type="date" id="bulkDate" required></label>
+            <label>Class period<input class="session-input" id="bulkPeriod" type="number" min="1" max="24" value="1" required></label>
+          </div>
+          <p class="faculty-help">Each period is a separate class. Review the roster before saving. Duplicate marks cancel the entire submission.</p>
+          <button type="button" class="btn btn-sm btn-secondary" id="allPresent">Set all present</button>
+          <div id="bulkRows" aria-live="polite"></div>
+          <p role="alert" id="bulkError"></p>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-close-modal="bulkModal">Cancel</button>
+          <button class="btn btn-primary" id="bulkSave" disabled>Save class</button></div>
+      </form>
+    </div>
+    <div class="modal hidden" id="auditModal" role="dialog" aria-modal="true" aria-labelledby="auditTitle">
+      <div class="modal-header"><h3 id="auditTitle">Attendance history</h3>
+        <button class="modal-close-btn" aria-label="Close" data-close-modal="auditModal">&#215;</button></div>
+      <div class="modal-body" id="auditRows" aria-live="polite"></div>
+    </div>
     <!-- Mark / Edit Attendance Modal -->
     <div class="modal hidden" id="attendanceModal" role="dialog" aria-modal="true" aria-labelledby="attendanceModalTitle">
       <div class="modal-header">
         <h3 id="attendanceModalTitle">Mark Attendance</h3>
         <button class="modal-close-btn" data-close-modal="attendanceModal" aria-label="Close"><i data-lucide="x"></i></button>
       </div>
-      <form id="attendanceModalForm" novalidate>
+      <form id="attendanceModalForm">
         <div class="modal-body">
           <div class="form-grid">
             <div class="field-group">
               <label for="mAttCourse">Course *</label>
+              <input class="session-input" type="search" id="findCourse" placeholder="Find courses" aria-label="Find courses" />
               <div class="input-wrapper select-wrapper">
                 <i data-lucide="book-open" class="input-icon"></i>
                 <select id="mAttCourse" required>
@@ -656,6 +683,7 @@
             </div>
             <div class="field-group">
               <label for="mAttStudent">Student *</label>
+              <input class="session-input" type="search" id="findStudent" placeholder="Find students" aria-label="Find students" />
               <div class="input-wrapper select-wrapper">
                 <i data-lucide="user" class="input-icon"></i>
                 <select id="mAttStudent" required>
@@ -685,12 +713,18 @@
               </div>
             </div>
             <div class="field-group" style="grid-column:1/-1">
+              <label for="mAttPeriod">Class period (1–24)</label>
+              <input class="session-input" id="mAttPeriod" type="number" min="1" max="24" value="1" required />
               <label for="mAttRemarks">Remarks</label>
               <div class="input-wrapper">
                 <i data-lucide="message-square" class="input-icon"></i>
                 <input maxlength="255" id="mAttRemarks" type="text" placeholder="Optional notes…" />
               </div>
             </div>
+          </div>
+          <div class="field-group" id="reasonField">
+            <label for="editReason">Reason for correction</label>
+            <input id="editReason" class="session-input" maxlength="255" placeholder="Optional explanation" />
           </div>
           <div class="modal-error hidden" id="attendanceModalError" role="alert"></div>
         </div>
@@ -851,9 +885,10 @@
       <div class="cmd-results" id="cmdResults"></div>
     </div>
 
-    <script src="./reports.js"></script>
+    <script src="./reports.js?v=6"></script>
     <script src="./pages.js?v=5"></script>
     <script src="./faculty.js?v=4"></script>
-    <script src="./app.js?v=5"></script>
+    <script src="./sessions.js?v=6"></script>
+    <script src="./app.js?v=6"></script>
   </body>
 </html>

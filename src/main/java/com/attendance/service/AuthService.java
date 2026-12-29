@@ -59,7 +59,7 @@ public class AuthService {
 
         User saved = userRepository.save(user);
         log.info("Registered user id={} role={}", saved.getId(), role);
-        return toAuthResponse(saved, jwtUtil.generateToken(saved.getEmail(), saved.getRole().name()));
+        return toAuthResponse(saved, jwtUtil.generateToken(saved.getEmail(), saved.getRole().name(), saved.getSessionVersion()));
     }
 
     @Transactional(readOnly = true)
@@ -75,7 +75,7 @@ public class AuthService {
             throw new BadCredentialsException("Invalid email or password");
         }
         log.info("User logged in id={}", user.getId());
-        return toAuthResponse(user, jwtUtil.generateToken(user.getEmail(), user.getRole().name()));
+        return toAuthResponse(user, jwtUtil.generateToken(user.getEmail(), user.getRole().name(), user.getSessionVersion()));
     }
 
     @Transactional(readOnly = true)
@@ -94,6 +94,8 @@ public class AuthService {
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
             throw new BadRequestException("Current password is incorrect");
         }
+        userRepository.clearCodes(user.getId());
+        user.revokeSessions();
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
         log.info("Password changed for user id={}", user.getId());
@@ -106,8 +108,16 @@ public class AuthService {
 
     @Transactional
     public void toggleUserEnabled(Long userId) {
+        // Serialize administrator changes so two admins cannot disable each other concurrently.
+        var admins = userRepository.lockAdmins();
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new NotFoundException("User not found"));
+        if (user.getEmail().equalsIgnoreCase(SecurityContextHolder.getContext().getAuthentication().getName())
+                || (user.isEnabled() && user.getRole() == Role.ADMIN && admins.size() <= 1)) {
+            throw new BadRequestException("Cannot disable your own account or the last administrator");
+        }
+        userRepository.clearCodes(user.getId());
+        user.revokeSessions();
         user.setEnabled(!user.isEnabled());
         userRepository.save(user);
     }
@@ -127,6 +137,7 @@ public class AuthService {
         r.setEmail(user.getEmail());
         r.setRole(user.getRole().name());
         r.setEnabled(user.isEnabled());
+        r.setEmailVerified(user.isEmailVerified());
         r.setCreatedAt(user.getCreatedAt());
         return r;
     }

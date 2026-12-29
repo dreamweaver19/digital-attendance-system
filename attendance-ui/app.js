@@ -9,7 +9,7 @@
 // CONFIG & STATE
 // =========================================================
 const Config = {
-  apiBase: localStorage.getItem('apiBase') || (['localhost', '127.0.0.1'].includes(location.hostname)
+  apiBase: (['localhost', '127.0.0.1'].includes(location.hostname)
     ? 'http://localhost:8080' : 'https://digital-attendance-system-597m.onrender.com'),
 };
 
@@ -238,6 +238,9 @@ function logout() {
   }
   document.querySelectorAll('.modal').forEach(modal => closeModal(modal.id));
   document.querySelectorAll('#rosterList, #facultyList, #mAttStudent, #mAttCourse').forEach(el => el.replaceChildren());
+  document.getElementById('courseTrends').replaceChildren();
+  document.getElementById('bulkRows').replaceChildren();
+  document.getElementById('auditRows').replaceChildren();
   State.students = [];
   State.courses = [];
   State.attendance = [];
@@ -282,7 +285,7 @@ function navigateTo(view) {
   if (view === 'students')   loadStudents();
   if (view === 'attendance') loadAttendance();
   if (view === 'courses')    loadCourses();
-  if (view === 'analytics')  loadAnalytics();
+  if (view === 'analytics') { loadAnalytics(); loadTrends(); }
 
   // Close mobile sidebar
   document.getElementById('sidebar').classList.remove('open');
@@ -453,10 +456,10 @@ function renderStudentsTable(students) {
           ${State.user.role === 'ADMIN' ? `<button class="btn btn-secondary btn-sm" onclick="linkStudent(${s.id})">
             ${s.linked ? 'Unlink' : 'Link account'}
           </button>` : ''}
-          <button class="btn btn-secondary btn-sm" onclick="openEditStudent(${s.id})">
+          <button class="btn btn-secondary btn-sm" aria-label="Edit student" onclick="openEditStudent(${s.id})">
             <i data-lucide="pencil"></i>
           </button>
-          <button class="btn btn-danger btn-sm" onclick="confirmDeleteStudent(${s.id})">
+          <button class="btn btn-danger btn-sm" aria-label="Delete student" onclick="confirmDeleteStudent(${s.id})">
             <i data-lucide="trash-2"></i>
           </button>
         </div>
@@ -578,13 +581,14 @@ function renderAttendanceTable(records) {
   tbody.innerHTML = records.map(r => `
     <tr>
       <td class="cell-primary">${escHtml(r.studentName || '—')}</td>
-      <td>${fmtDateLocal(r.date)}</td>
+      <td>${fmtDateLocal(r.date)} · P${r.period || 1}</td>
       <td>${escHtml(r.courseName || 'Course #' + r.courseId)}</td>
       <td>${statusBadge(r.status)}</td>
       <td>${escHtml(r.remarks || '—')}</td>
       <td>
         <div class="table-actions">
-          <button class="btn btn-secondary btn-sm" onclick="openEditAttendance(${r.id})">
+          <button class="btn btn-secondary btn-sm" onclick="showAudit(${r.id})">History</button>
+          <button class="btn btn-secondary btn-sm" aria-label="Edit attendance" onclick="openEditAttendance(${r.id})">
             <i data-lucide="pencil"></i>
           </button>
         </div>
@@ -600,18 +604,21 @@ document.getElementById('exportCsv').addEventListener('click', async event => {
   const filters = historyFilters();
   const session = State.token;
   button.disabled = true;
-  let rows;
+  let blob;
   try {
-    rows = await allPages(page => requestPage('attendance', page, 100, filters));
-    if (session !== State.token) return;
+    if (!demo) {
+      await exportMarks(filters, session);
+      return;
+    }
+    const rows = await allPages(page => requestPage('attendance', page, 100, filters));
+    if (!rows.length || session !== State.token) return;
+    blob = new Blob(['\uFEFF', attendanceCsv(rows)], {type: 'text/csv;charset=utf-8'});
   } catch (e) {
-    toast(e.message, 'error');
+    if (e.name !== 'AbortError') toast(e.message, 'error');
     return;
   } finally {
     button.disabled = !State.attendance.length;
   }
-  if (!rows.length) return;
-  const blob = new Blob(['\uFEFF', attendanceCsv(rows)], {type: 'text/csv;charset=utf-8'});
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
   link.download = 'attendance-' + localDate() + '.csv';
@@ -630,6 +637,7 @@ async function openMarkAttendanceModal() {
   document.getElementById('attendanceModalSubmit').textContent = 'Mark';
   document.getElementById('attendanceModalForm').reset();
   document.getElementById('mAttDate').value = localDate();
+  prepareMarkFields(false);
   document.getElementById('attendanceModalError').classList.add('hidden');
 
   await populateCourseSelect('mAttCourse');
@@ -647,11 +655,10 @@ async function openEditAttendance(id) {
   document.getElementById('attendanceModalSubmit').textContent = 'Save Changes';
   document.getElementById('attendanceModalError').classList.add('hidden');
 
-  await populateCourseSelect('mAttCourse');
-
-  document.getElementById('mAttCourse').value = r.courseId;
-  await populateStudentSelect('mAttStudent');
-  document.getElementById('mAttStudent').value = r.studentId;
+  prepareMarkFields(true);
+  document.getElementById('mAttCourse').replaceChildren(new Option(r.courseName, r.courseId));
+  document.getElementById('mAttStudent').replaceChildren(new Option(r.studentName, r.studentId));
+  document.getElementById('mAttPeriod').value = r.period || 1;
   document.getElementById('mAttDate').value    = r.date;
   document.getElementById('mAttStatus').value  = r.status;
   document.getElementById('mAttRemarks').value = r.remarks || '';
@@ -668,6 +675,8 @@ document.getElementById('attendanceModalForm').addEventListener('submit', async 
     courseId:  Number(document.getElementById('mAttCourse').value),
     date:      document.getElementById('mAttDate').value,
     status:    document.getElementById('mAttStatus').value,
+    period:    Number(document.getElementById('mAttPeriod').value),
+    reason:    document.getElementById('editReason').value.trim() || null,
     remarks:   document.getElementById('mAttRemarks').value.trim() || null,
   };
 
@@ -711,7 +720,10 @@ async function populateStudentSelect(selectId) {
       sel.options[0].textContent = 'Select a course first';
       return;
     }
-    const students = await allPages(page => requestPage('students', page, 100, scoped ? {courseId} : {}));
+    const {items: students, total} = await requestPage('students', 0, 100, {
+      q: document.getElementById('findStudent').value, courseId: scoped ? courseId : null
+    });
+    if (total > 100) sel.options[0].textContent = 'First 100 shown. Search to narrow.';
     if (ticket !== studentRequest) return;
     if (!students.length) sel.options[0].textContent = 'No students available';
     students.forEach(s => {
@@ -725,19 +737,7 @@ async function populateStudentSelect(selectId) {
 }
 
 async function populateCourseSelect(selectId) {
-  const sel = document.getElementById(selectId);
-  const current = sel.value;
-  sel.innerHTML = '<option value="">Select a course…</option>';
-  try {
-    const courses = await allPages(page => requestPage('courses', page, 100));
-    courses.filter(c => c.active || State.editingAttendanceId).forEach(c => {
-      const opt = document.createElement('option');
-      opt.value = c.id;
-      opt.textContent = `${c.code} — ${c.name}`;
-      sel.appendChild(opt);
-    });
-    if (current) sel.value = current;
-  } catch (e) { console.warn(e); }
+  await findCourses(selectId, 'findCourse');
 }
 
 // =========================================================
@@ -764,10 +764,10 @@ function renderCoursesTable(courses) {
         <div class="table-actions">
           <button class="btn btn-secondary btn-sm" onclick="openRoster(${c.id})">Roster</button>
           <button class="btn btn-secondary btn-sm" onclick="openFaculty(${c.id})">Faculty</button>
-          <button class="btn btn-secondary btn-sm" onclick="openEditCourse(${c.id})">
+          <button class="btn btn-secondary btn-sm" aria-label="Edit course" onclick="openEditCourse(${c.id})">
             <i data-lucide="pencil"></i>
           </button>
-          <button class="btn btn-danger btn-sm" onclick="confirmDeleteCourse(${c.id})">
+          <button class="btn btn-danger btn-sm" aria-label="Delete course" onclick="confirmDeleteCourse(${c.id})">
             <i data-lucide="trash-2"></i>
           </button>
         </div>
@@ -949,15 +949,6 @@ function renderPieChart(stats) {
 // SETTINGS
 // =========================================================
 function initSettings() {
-  document.getElementById('apiBaseInput').value = Config.apiBase;
-
-  document.getElementById('saveSettingsButton').addEventListener('click', () => {
-    const base = document.getElementById('apiBaseInput').value.trim();
-    Config.apiBase = base;
-    localStorage.setItem('apiBase', base);
-    toast('Settings saved', 'success');
-  });
-
   document.getElementById('openChangePwdBtn').addEventListener('click', () => {
     openModal('changePwdModal');
     document.getElementById('changePwdForm').reset();
@@ -973,7 +964,8 @@ function initSettings() {
         currentPassword: document.getElementById('mCurrentPwd').value,
         newPassword:     document.getElementById('mNewPwd').value,
       });
-      toast('Password changed successfully', 'success');
+      logout();
+      toast('Password changed. Sign in again.', 'success');
       closeModal('changePwdModal');
     } catch (e) {
       errEl.textContent = e.message;
@@ -1201,6 +1193,7 @@ function init() {
   lucide.createIcons();
   initAuth();
   initSettings();
+  initSessions();
   wireEvents();
   initPages();
 

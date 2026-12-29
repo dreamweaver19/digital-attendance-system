@@ -28,6 +28,10 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long>, o
 
     long countByStatus(AttendanceStatus status);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Attendance a where a.id=:id")
+    java.util.Optional<Attendance> lockMark(@Param("id") Long id);
+
     boolean existsByCourseId(Long courseId);
 
     boolean existsByStudentId(Long studentId);
@@ -62,7 +66,7 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long>, o
 
     long countByDateAndStatus(LocalDate date, AttendanceStatus status);
 
-    boolean existsByStudentIdAndCourseIdAndDate(Long studentId, Long courseId, LocalDate date);
+    boolean existsByStudentIdAndCourseIdAndDateAndPeriod(Long studentId, Long courseId, LocalDate date, int period);
 
     @Query("SELECT a FROM Attendance a JOIN FETCH a.student WHERE a.date = :date ORDER BY a.student.name")
     List<Attendance> findByDateWithStudent(@Param("date") LocalDate date);

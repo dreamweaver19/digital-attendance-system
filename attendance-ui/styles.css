@@ -1386,3 +1386,26 @@ body[data-role="FACULTY"] :is(#openAddStudentBtn,#studentsTableBody .table-actio
 #rosterList, #rosterCount { font-size: .88rem; }
 #rosterModal .modal-footer, #coursesTableBody .table-actions { flex-wrap: wrap; }
 #rosterCount { margin-right: auto; }
+
+body:not([data-role="FACULTY"]):not([data-role="ADMIN"]) #bulkBtn,
+#reasonField[hidden], .session-input[hidden] { display:none !important; }
+.session-input { display:block; box-sizing:border-box; width:100%; padding:.65rem .8rem; margin:.4rem 0 .7rem; border-radius:8px; border:1px solid var(--c-border-2); background:var(--c-surface-2); color:var(--c-text); font:inherit; }
+.session-input:focus-visible, button:focus-visible, a:focus-visible { outline:2px solid #9188fa; outline-offset:2px; }
+#bulkRows label, #courseTrends div {display:grid;grid-template-columns:minmax(0,1fr) 145px;align-items:center;gap:1rem;overflow-wrap:anywhere;border-bottom:1px solid var(--c-border);padding:.5rem 0}
+#bulkRows select {margin:0}
+#bulkError {color:#e85f63}
+#bulkRows, #courseTrends {max-height:42vh;overflow:auto;margin-top:.75rem;font-size:.875rem}
+#courseTrends div {grid-template-columns: minmax(0,1fr) minmax(90px,30%) 130px}
+#courseTrends progress {width:100%;accent-color:#7463e9}
+.trend-panel {padding:1.25rem;margin-bottom:1rem}
+.trend-panel .faculty-help {margin-top:.4rem}
+#auditRows article {border-left:3px solid #8877ef;padding:1rem;line-height:1.6;overflow-wrap:anywhere;margin-bottom:1rem;background:var(--c-surface-2)}
+#attendanceView .view-toolbar {gap:.6rem}
+#attendanceView .table-actions {flex-wrap:wrap}
+@media (max-width:640px) {
+ #courseTrends div {grid-template-columns:1fr;gap:.4rem}
+ #bulkRows label {grid-template-columns:1fr 108px}
+ #attendanceView .toolbar-left {width:100%}
+ #attendanceView .filter-group {width:100%}
+ #attendanceView .filter-group .input-wrapper {min-width:0;flex:1 1 150px}
+}
